@@ -1,0 +1,297 @@
+{
+  "@context": {
+    "rdf": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
+    "rdfs": "http://www.w3.org/2000/01/rdf-schema#",
+    "owl": "http://www.w3.org/2002/07/owl#",
+    "xsd": "http://www.w3.org/2001/XMLSchema#",
+    "sosa": "http://www.w3.org/ns/sosa/",
+    "qudt": "http://qudt.org/schema/qudt/",
+    "unit": "http://qudt.org/vocab/unit/",
+    "ex": "https://infinitestack.scicrop.com/ontology/",
+
+    "label": "rdfs:label",
+    "comment": "rdfs:comment",
+
+    "belongsToCategory": { "@id": "ex:belongsToCategory", "@type": "@id" },
+    "belongsToSubCategory": { "@id": "ex:belongsToSubCategory", "@type": "@id" },
+    "hasDefaultUnit": { "@id": "ex:hasDefaultUnit", "@type": "@id" },
+    "hasDataNature": { "@id": "ex:hasDataNature", "@type": "@id" },
+    "hasExpectedSamplingFrequency": { "@id": "ex:hasExpectedSamplingFrequency", "@type": "@id" },
+    "hasAnalyticalGrain": { "@id": "ex:hasAnalyticalGrain", "@type": "@id" },
+    "comesFromTable": { "@id": "ex:comesFromTable", "@type": "@id" },
+    "hasTransformation": { "@id": "ex:hasTransformation", "@type": "@id" },
+    "hasTimeWindow": { "@id": "ex:hasTimeWindow", "@type": "@id" },
+    "isCandidateFeatureFor": { "@id": "ex:isCandidateFeatureFor", "@type": "@id" },
+    "hasAnalyticalRole": { "@id": "ex:hasAnalyticalRole", "@type": "@id" },
+    "hasJustification": { "@id": "ex:hasJustification", "@type": "@id" },
+    "isObservedOn": { "@id": "ex:isObservedOn", "@type": "@id" },
+    "cultivatesCrop": { "@id": "ex:cultivatesCrop", "@type": "@id" },
+    "isPartOfFeatureSet": { "@id": "ex:isPartOfFeatureSet", "@type": "@id" },
+    "predictsTarget": { "@id": "ex:predictsTarget", "@type": "@id" }
+  },
+  "@graph": [
+    {
+      "@id": "ex:InfiniteStackAgriOntology",
+      "@type": "owl:Ontology",
+      "label": "InfiniteStack Agriculture Analytics Ontology"
+    },
+
+    {
+      "@id": "ex:FieldPlot",
+      "@type": "owl:Class",
+      "label": "Talhão"
+    },
+    {
+      "@id": "ex:Crop",
+      "@type": "owl:Class",
+      "label": "Cultura"
+    },
+    {
+      "@id": "ex:SugarcaneCrop",
+      "@type": "owl:Class",
+      "rdfs:subClassOf": { "@id": "ex:Crop" },
+      "label": "Cana-de-açúcar"
+    },
+    {
+      "@id": "ex:AnalyticalVariable",
+      "@type": "owl:Class",
+      "label": "Variável analítica"
+    },
+    {
+      "@id": "ex:TargetVariable",
+      "@type": "owl:Class",
+      "label": "Variável alvo"
+    },
+    {
+      "@id": "ex:AnalyticalDataset",
+      "@type": "owl:Class",
+      "label": "Dataset analítico"
+    },
+    {
+      "@id": "ex:FeatureSet",
+      "@type": "owl:Class",
+      "label": "Conjunto de features"
+    },
+    {
+      "@id": "ex:SourceTable",
+      "@type": "owl:Class",
+      "label": "Tabela de origem"
+    },
+    {
+      "@id": "ex:Transformation",
+      "@type": "owl:Class",
+      "label": "Transformação"
+    },
+    {
+      "@id": "ex:Justification",
+      "@type": "owl:Class",
+      "label": "Justificativa"
+    },
+
+    {
+      "@id": "ex:Climate",
+      "@type": "owl:NamedIndividual",
+      "label": "Clima"
+    },
+    {
+      "@id": "ex:Rainfall",
+      "@type": "owl:NamedIndividual",
+      "label": "Pluviometria"
+    },
+    {
+      "@id": "ex:ThermalAccumulation",
+      "@type": "owl:NamedIndividual",
+      "label": "Acúmulo térmico"
+    },
+    {
+      "@id": "ex:Phytosanitary",
+      "@type": "owl:NamedIndividual",
+      "label": "Fitossanidade"
+    },
+    {
+      "@id": "ex:BorerInfestation",
+      "@type": "owl:NamedIndividual",
+      "label": "Infestação de broca"
+    },
+    {
+      "@id": "ex:BiologicalControl",
+      "@type": "owl:NamedIndividual",
+      "label": "Controle biológico"
+    },
+
+    {
+      "@id": "ex:ContinuousData",
+      "@type": "owl:NamedIndividual",
+      "label": "Contínuo"
+    },
+    {
+      "@id": "ex:DiscreteCountData",
+      "@type": "owl:NamedIndividual",
+      "label": "Contagem discreta"
+    },
+    {
+      "@id": "ex:DailyFrequency",
+      "@type": "owl:NamedIndividual",
+      "label": "Diária"
+    },
+    {
+      "@id": "ex:CyclePlotSeasonGrain",
+      "@type": "owl:NamedIndividual",
+      "label": "Talhão-Ciclo-Safra"
+    },
+
+    {
+      "@id": "ex:CycleAccumulation",
+      "@type": "owl:NamedIndividual",
+      "label": "Acumulação ao longo do ciclo"
+    },
+    {
+      "@id": "ex:WaterAvailabilityIndicator",
+      "@type": "owl:NamedIndividual",
+      "label": "Indicador de oferta hídrica"
+    },
+    {
+      "@id": "ex:ThermalDevelopmentIndicator",
+      "@type": "owl:NamedIndividual",
+      "label": "Indicador de desenvolvimento térmico"
+    },
+    {
+      "@id": "ex:BorerPressureIndicator",
+      "@type": "owl:NamedIndividual",
+      "label": "Indicador de pressão de broca"
+    },
+    {
+      "@id": "ex:BiologicalControlPressure",
+      "@type": "owl:NamedIndividual",
+      "label": "Indicador de controle biológico"
+    },
+    {
+      "@id": "ex:PIMS_CANA_HISTMANEJO",
+      "@type": "ex:SourceTable",
+      "label": "PIMS_CANA.HISTMANEJO"
+    },
+    {
+      "@id": "ex:PIMS_CANA_HISTPREPRO",
+      "@type": "ex:SourceTable",
+      "label": "PIMS_CANA.HISTPREPRO"
+    },
+
+    {
+      "@id": "ex:TRAINING_TB",
+      "@type": "ex:AnalyticalDataset",
+      "label": "PIMS_CANA.TRAINING_TB"
+    },
+    {
+      "@id": "ex:FeatureSet_TRAINING_TB",
+      "@type": "ex:FeatureSet",
+      "label": "Feature set TCH/Broca V7",
+      "predictsTarget": [
+        { "@id": "ex:PRODUCTIVITY_LEVEL" },
+        { "@id": "ex:FINAL_INFESTATION_IDX" }
+      ]
+    },
+
+    {
+      "@id": "ex:PRODUCTIVITY_LEVEL",
+      "@type": "ex:TargetVariable",
+      "label": "PRODUCTIVITY_LEVEL"
+    },
+    {
+      "@id": "ex:FINAL_INFESTATION_IDX",
+      "@type": "ex:TargetVariable",
+      "label": "FINAL_INFESTATION_IDX"
+    },
+
+    {
+      "@id": "ex:RAINFALL_CYCLE",
+      "@type": [ "ex:AnalyticalVariable", "sosa:ObservableProperty" ],
+      "label": "RAINFALL_CYCLE",
+      "belongsToCategory": "ex:Climate",
+      "belongsToSubCategory": "ex:Rainfall",
+      "hasDefaultUnit": "unit:MilliM",
+      "hasDataNature": "ex:ContinuousData",
+      "hasExpectedSamplingFrequency": "ex:DailyFrequency",
+      "hasAnalyticalGrain": "ex:CyclePlotSeasonGrain",
+      "comesFromTable": [
+      ],
+      "hasTransformation": "ex:CycleAccumulation",
+      "hasAnalyticalRole": "ex:WaterAvailabilityIndicator",
+      "isCandidateFeatureFor": [
+        "ex:PRODUCTIVITY_LEVEL",
+        "ex:FINAL_INFESTATION_IDX"
+      ],
+      "isPartOfFeatureSet": "ex:FeatureSet_TRAINING_TB"
+    },
+
+    {
+      "@id": "ex:GDD_CYCLE",
+      "@type": [ "ex:AnalyticalVariable", "sosa:ObservableProperty" ],
+      "label": "GDD_CYCLE",
+      "belongsToCategory": "ex:Climate",
+      "belongsToSubCategory": "ex:ThermalAccumulation",
+      "hasDataNature": "ex:ContinuousData",
+      "hasExpectedSamplingFrequency": "ex:DailyFrequency",
+      "hasAnalyticalGrain": "ex:CyclePlotSeasonGrain",
+      "comesFromTable": [
+      ],
+      "hasTransformation": "ex:CycleAccumulation",
+      "hasAnalyticalRole": "ex:ThermalDevelopmentIndicator",
+      "isCandidateFeatureFor": [
+        "ex:PRODUCTIVITY_LEVEL",
+        "ex:FINAL_INFESTATION_IDX"
+      ],
+      "isPartOfFeatureSet": "ex:FeatureSet_TRAINING_TB"
+    },
+
+    {
+      "@id": "ex:INFESTATION_PRE_IDX",
+      "@type": "ex:AnalyticalVariable",
+      "label": "INFESTATION_PRE_IDX",
+      "belongsToCategory": "ex:Phytosanitary",
+      "belongsToSubCategory": "ex:BorerInfestation",
+      "hasDataNature": "ex:ContinuousData",
+      "hasAnalyticalGrain": "ex:CyclePlotSeasonGrain",
+      "comesFromTable": [
+      ],
+      "hasAnalyticalRole": "ex:BorerPressureIndicator",
+      "isCandidateFeatureFor": [
+        "ex:PRODUCTIVITY_LEVEL",
+        "ex:FINAL_INFESTATION_IDX"
+      ],
+      "isPartOfFeatureSet": "ex:FeatureSet_TRAINING_TB"
+    },
+
+    {
+      "@id": "ex:BIOLOGIC_TREATMENT_LVL",
+      "@type": "ex:AnalyticalVariable",
+      "label": "BIOLOGIC_TREATMENT_LVL",
+      "belongsToCategory": "ex:Phytosanitary",
+      "belongsToSubCategory": "ex:BiologicalControl",
+      "hasDataNature": "ex:DiscreteCountData",
+      "hasAnalyticalGrain": "ex:CyclePlotSeasonGrain",
+      "comesFromTable": "ex:PIMS_CANA_HISTMANEJO",
+      "hasAnalyticalRole": "ex:BiologicalControlPressure",
+      "isCandidateFeatureFor": [
+        "ex:FINAL_INFESTATION_IDX",
+        "ex:PRODUCTIVITY_LEVEL"
+      ],
+      "isPartOfFeatureSet": "ex:FeatureSet_TRAINING_TB"
+    },
+
+    {
+      "@id": "ex:SugarcaneWaterResponseHypothesis",
+      "@type": "ex:Justification",
+      "label": "Resposta da cana à disponibilidade hídrica"
+    },
+    {
+      "@id": "ex:BorerDamageHypothesis",
+      "@type": "ex:Justification",
+      "label": "Infestação de broca afeta produtividade e qualidade"
+    },
+    {
+      "@id": "ex:BiologicalControlHypothesis",
+      "@type": "ex:Justification",
+      "label": "Controle biológico altera pressão de infestação"
+    }
+  ]
+}
