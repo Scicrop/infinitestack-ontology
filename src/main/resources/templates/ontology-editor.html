@@ -1,0 +1,2134 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ontology Editor — InfiniteStack</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:          #0a0a0a;
+  --surface:     #111111;
+  --surface-2:   #181818;
+  --surface-3:   #222222;
+  --border:      #1c1c1c;
+  --border-2:    #2a2a2a;
+  --text:        #e2e2e2;
+  --text-muted:  #5a5a5a;
+  --text-dim:    #888888;
+  --accent:      #5865f2;
+  --accent-h:    #6b77f7;
+
+  --c-class:      #3b82f6;
+  --c-property:   #a855f7;
+  --c-individual: #10b981;
+  --c-datatype:   #f59e0b;
+  --c-vocabulary: #64748b;
+
+  --danger:  #ef4444;
+  --success: #22c55e;
+  --warn:    #f59e0b;
+
+  --font:      -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --mono:      'JetBrains Mono', 'Fira Code', 'Cascadia Code', ui-monospace, monospace;
+  --r:  6px;
+  --rs: 4px;
+}
+
+html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); }
+body { color: var(--text); font-family: var(--font); font-size: 13px; line-height: 1.5; }
+
+/* ── App Shell ──────────────────────────────────────── */
+.app { display: flex; flex-direction: column; height: 100vh; }
+
+/* ── Topbar ─────────────────────────────────────────── */
+.topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  height: 46px; padding: 0 16px; flex-shrink: 0;
+  background: var(--surface); border-bottom: 1px solid var(--border);
+  z-index: 50;
+}
+.topbar-brand { display: flex; align-items: center; gap: 6px; }
+.brand-name  { font-weight: 600; font-size: 13px; color: var(--text); letter-spacing: -0.01em; }
+.brand-sep   { color: var(--text-muted); }
+.brand-page  { color: var(--text-dim); font-size: 12px; }
+.topbar-meta { font-size: 11px; color: var(--text-muted); }
+.topbar-diagram { display: flex; align-items: center; gap: 6px; }
+.diagram-name {
+  font-size: 12px; color: var(--text-dim); max-width: 160px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.diagram-name.unsaved { color: var(--warn); }
+.topbar-btn {
+  display: flex; align-items: center; gap: 5px;
+  padding: 4px 10px; border-radius: var(--rs); font-size: 11px; font-weight: 500;
+  background: var(--surface-2); border: 1px solid var(--border-2);
+  color: var(--text-muted); cursor: pointer; transition: all .1s;
+}
+.topbar-btn:hover { background: var(--surface-3); color: var(--text); border-color: #333; }
+.topbar-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.topbar-btn.primary:hover { background: var(--accent-h); border-color: var(--accent-h); }
+
+/* ── Diagram list modal ─────────────────────────────── */
+.diag-list { display: flex; flex-direction: column; gap: 6px; max-height: 360px; overflow-y: auto; }
+.diag-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 12px; border-radius: var(--r);
+  background: var(--surface-2); border: 1px solid var(--border-2);
+  cursor: pointer; transition: border-color .1s;
+}
+.diag-item:hover { border-color: var(--accent); }
+.diag-item-info { flex: 1; min-width: 0; }
+.diag-item-name { font-size: 13px; color: var(--text); font-weight: 500; }
+.diag-item-meta { font-size: 10px; color: var(--text-muted); margin-top: 2px; }
+.diag-item-actions { display: flex; gap: 5px; flex-shrink: 0; }
+.diag-empty { font-size: 12px; color: var(--text-muted); text-align: center; padding: 24px 0; }
+
+/* ── Main layout ────────────────────────────────────── */
+.layout { display: flex; flex: 1; overflow: hidden; }
+
+/* ── Left Palette ───────────────────────────────────── */
+.palette {
+  width: 192px; flex-shrink: 0;
+  background: var(--surface); border-right: 1px solid var(--border);
+  display: flex; flex-direction: column; gap: 0;
+  overflow-y: auto;
+}
+.palette-section { padding: 16px 12px; border-bottom: 1px solid var(--border); }
+.palette-section:last-child { border-bottom: none; margin-top: auto; }
+.sect-title {
+  font-size: 10px; font-weight: 600; text-transform: uppercase;
+  letter-spacing: 0.08em; color: var(--text-muted); margin-bottom: 8px;
+}
+.type-btn {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  background: var(--surface-2); border: 1px solid var(--border-2);
+  border-radius: var(--rs); padding: 7px 10px; margin-bottom: 4px;
+  color: var(--text); cursor: pointer; font-size: 12px; text-align: left;
+  transition: background 0.1s, border-color 0.1s;
+}
+.type-btn:last-child { margin-bottom: 0; }
+.type-btn:hover { background: var(--surface-3); border-color: #333; }
+.type-btn .dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.dot-class      { background: var(--c-class); }
+.dot-property   { background: var(--c-property); }
+.dot-individual { background: var(--c-individual); }
+.dot-datatype   { background: var(--c-datatype); }
+.dot-vocabulary { background: var(--c-vocabulary); }
+
+.legend-row { display: flex; align-items: center; gap: 7px; margin-bottom: 5px; color: var(--text-dim); font-size: 11px; }
+.legend-row:last-child { margin-bottom: 0; }
+
+.view-controls { display: flex; gap: 4px; }
+.icon-btn {
+  display: flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; background: var(--surface-2);
+  border: 1px solid var(--border-2); border-radius: var(--rs);
+  color: var(--text); cursor: pointer; font-size: 14px; line-height: 1;
+  transition: background 0.1s;
+}
+.icon-btn:hover { background: var(--surface-3); }
+.icon-btn.wide { width: auto; padding: 0 8px; font-size: 11px; }
+
+.stats-block { font-size: 11px; color: var(--text-muted); line-height: 1.9; }
+
+/* ── Library panel ──────────────────────────────────── */
+.lib-search-wrap { position: relative; margin-bottom: 8px; }
+.lib-search-wrap .fi { padding-right: 26px; }
+.lib-clear-btn {
+  position: absolute; right: 7px; top: 50%; transform: translateY(-50%);
+  background: none; border: none; color: var(--text-muted); cursor: pointer;
+  font-size: 14px; line-height: 1; padding: 0; display: none;
+}
+.lib-clear-btn.visible { display: block; }
+.lib-clear-btn:hover { color: var(--text); }
+
+.lib-list {
+  display: flex; flex-direction: column; gap: 2px;
+  max-height: 260px; overflow-y: auto;
+}
+.lib-empty { font-size: 11px; color: var(--text-muted); padding: 6px 2px; }
+
+.lib-item {
+  display: flex; align-items: center; gap: 7px;
+  padding: 6px 8px; border-radius: var(--rs); cursor: pointer;
+  background: var(--surface-2); border: 1px solid var(--border);
+  transition: background .1s, border-color .1s;
+  min-width: 0;
+}
+.lib-item:hover { background: var(--surface-3); border-color: var(--border-2); }
+.lib-item.on-canvas { border-color: rgba(88,101,242,.4); }
+.lib-item-info { flex: 1; min-width: 0; }
+.lib-item-label {
+  font-size: 12px; color: var(--text);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block;
+}
+.lib-item-code {
+  font-size: 9px; color: var(--text-muted); font-family: var(--mono);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block;
+  margin-top: 1px;
+}
+.lib-on-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--accent); flex-shrink: 0; display: none;
+}
+.lib-item.on-canvas .lib-on-dot { display: block; }
+
+.lib-type-filter {
+  display: flex; gap: 3px; flex-wrap: wrap; margin-bottom: 7px;
+}
+.lib-chip {
+  padding: 2px 7px; border-radius: 20px; font-size: 10px; cursor: pointer;
+  border: 1px solid var(--border-2); background: transparent; color: var(--text-muted);
+  transition: all .1s;
+}
+.lib-chip:hover { color: var(--text); border-color: var(--border-2); background: var(--surface-2); }
+.lib-chip.active { color: var(--text); border-color: var(--text-dim); background: var(--surface-2); }
+.lib-chip[data-f="class"].active      { color: var(--c-class);      border-color: var(--c-class); }
+.lib-chip[data-f="property"].active   { color: var(--c-property);   border-color: var(--c-property); }
+.lib-chip[data-f="individual"].active { color: var(--c-individual); border-color: var(--c-individual); }
+.lib-chip[data-f="datatype"].active   { color: var(--c-datatype);   border-color: var(--c-datatype); }
+
+.lib-loading { font-size: 11px; color: var(--text-muted); padding: 6px 2px; animation: pulse 1.2s ease infinite; }
+@keyframes pulse { 0%,100%{opacity:.4} 50%{opacity:1} }
+
+/* ── External resource modal ────────────────────────── */
+.ext-tabs { display: flex; gap: 0; margin-bottom: 18px; border: 1px solid var(--border-2); border-radius: var(--rs); overflow: hidden; }
+.ext-tab {
+  flex: 1; padding: 7px 0; font-size: 12px; font-weight: 500; cursor: pointer;
+  background: transparent; border: none; color: var(--text-muted); transition: all .1s;
+}
+.ext-tab.active { background: var(--surface-2); color: var(--text); }
+.uri-preview {
+  font-size: 10px; font-family: var(--mono); color: var(--text-muted);
+  padding: 6px 8px; background: var(--surface-2); border-radius: var(--rs);
+  border: 1px solid var(--border); word-break: break-all; display: none;
+}
+.uri-preview.visible { display: block; }
+.uri-preview strong { color: var(--c-vocabulary); }
+
+/* ── Canvas ─────────────────────────────────────────── */
+.canvas-outer {
+  flex: 1; position: relative; overflow: hidden; cursor: default;
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(circle, #1d1d1d 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+.canvas-transform {
+  position: absolute; top: 0; left: 0;
+  width: 0; height: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+#canvas-svg {
+  position: absolute; top: 0; left: 0;
+  width: 1px; height: 1px; overflow: visible;
+  pointer-events: none;
+}
+#nodes-layer { position: absolute; top: 0; left: 0; }
+
+.canvas-hint {
+  position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);
+  font-size: 11px; color: var(--text-muted); pointer-events: none; white-space: nowrap;
+  background: var(--surface); border: 1px solid var(--border);
+  padding: 4px 12px; border-radius: 20px;
+}
+#zoom-indicator {
+  position: absolute; bottom: 16px; right: 16px;
+  font-size: 11px; font-family: var(--mono); color: var(--text-muted);
+  pointer-events: none;
+}
+
+/* ── Nodes ──────────────────────────────────────────── */
+.node {
+  position: absolute;
+  min-width: 190px; max-width: 230px;
+  background: var(--surface-2); border: 1px solid var(--border-2);
+  border-left: 3px solid transparent;
+  border-radius: var(--r);
+  user-select: none; cursor: default;
+  transition: box-shadow 0.15s;
+}
+.node:hover        { box-shadow: 0 2px 12px rgba(0,0,0,0.5); }
+.node.selected     { box-shadow: 0 0 0 2px rgba(88,101,242,0.55), 0 4px 16px rgba(0,0,0,0.5); }
+.node.st-deprecated { opacity: 0.45; }
+.node.st-draft     { border-style: dashed; }
+
+.node.et-class      { border-left-color: var(--c-class); }
+.node.et-property   { border-left-color: var(--c-property); }
+.node.et-individual { border-left-color: var(--c-individual); }
+.node.et-datatype   { border-left-color: var(--c-datatype); }
+.node.et-vocabulary { border-left-color: var(--c-vocabulary); }
+
+.node-header {
+  display: flex; align-items: center; gap: 6px;
+  padding: 8px 10px 5px 10px; cursor: move;
+  border-radius: var(--r) var(--r) 0 0;
+}
+.node-header:active { cursor: grabbing; }
+.type-badge {
+  font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
+  padding: 1px 5px; border-radius: 3px; flex-shrink: 0;
+  background: rgba(255,255,255,0.06); color: var(--text-dim);
+}
+.et-class .type-badge      { background: rgba(59,130,246,.14); color: var(--c-class); }
+.et-property .type-badge   { background: rgba(168,85,247,.14); color: var(--c-property); }
+.et-individual .type-badge { background: rgba(16,185,129,.14); color: var(--c-individual); }
+.et-datatype .type-badge   { background: rgba(245,158,11,.14); color: var(--c-datatype); }
+.et-vocabulary .type-badge { background: rgba(100,116,139,.14); color: var(--c-vocabulary); }
+
+.node-label {
+  font-size: 12px; font-weight: 500; color: var(--text);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1;
+}
+.node-body  { padding: 0 10px 8px 10px; }
+.node-code  {
+  font-size: 10px; font-family: var(--mono); color: var(--text-muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block;
+}
+
+/* Ports */
+.port {
+  position: absolute; top: 50%; transform: translateY(-50%);
+  width: 10px; height: 10px; border-radius: 50%;
+  background: var(--surface-3); border: 2px solid var(--border-2);
+  transition: background .12s, border-color .12s, transform .1s;
+  pointer-events: all;
+}
+.port:hover { transform: translateY(-50%) scale(1.45); }
+.port-in  { left: -6px;  cursor: default; }
+.port-out { right: -6px; cursor: crosshair; }
+.port-in:hover  { background: var(--accent); border-color: var(--accent); }
+.port-out:hover { background: var(--accent); border-color: var(--accent); }
+
+/* ── SVG Edges ──────────────────────────────────────── */
+.edge-path {
+  fill: none; stroke: #2d2d2d; stroke-width: 2;
+  cursor: pointer; pointer-events: stroke;
+  transition: stroke .15s, stroke-width .15s;
+}
+.edge-path:hover    { stroke: #4a4a4a; }
+.edge-path.selected { stroke: var(--accent); stroke-width: 2.5; }
+.edge-label {
+  fill: #b0b0b0; font-size: 10px;
+  font-family: var(--font); pointer-events: none;
+  paint-order: stroke fill;
+  stroke: #0a0a0a;
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+#edge-preview {
+  fill: none; stroke: var(--accent); stroke-width: 2;
+  stroke-dasharray: 6 3; pointer-events: none;
+}
+
+/* ── Right Panel ────────────────────────────────────── */
+.panel {
+  width: 272px; flex-shrink: 0;
+  background: var(--surface); border-left: 1px solid var(--border);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.panel-empty {
+  flex: 1; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; padding: 24px; text-align: center;
+  color: var(--text-muted); gap: 8px;
+}
+.panel-empty-glyph { font-size: 28px; opacity: .25; }
+
+.panel-detail { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+.panel-head {
+  display: flex; align-items: center; gap: 7px;
+  padding: 12px 14px 10px; border-bottom: 1px solid var(--border); flex-shrink: 0;
+}
+.panel-head-title {
+  flex: 1; font-weight: 500; font-size: 13px; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.close-btn {
+  background: none; border: none; color: var(--text-muted);
+  cursor: pointer; font-size: 16px; line-height: 1; padding: 1px;
+}
+.close-btn:hover { color: var(--text); }
+
+.panel-scroll { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 18px; }
+.panel-sect-title { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--text-muted); margin-bottom: 8px; }
+
+.panel-foot {
+  flex-shrink: 0; padding: 12px 14px; border-top: 1px solid var(--border);
+  display: flex; flex-direction: column; gap: 6px;
+}
+.panel-foot-row { display: flex; gap: 6px; }
+
+/* ── Relation items in panel ────────────────────────── */
+.rel-item {
+  display: flex; align-items: center; gap: 5px; flex-wrap: wrap;
+  padding: 5px 8px; border-radius: var(--rs);
+  background: var(--surface-2); border: 1px solid var(--border);
+  font-size: 11px; margin-bottom: 4px;
+}
+.rel-item:last-child { margin-bottom: 0; }
+.rel-pred { color: var(--c-property); font-family: var(--mono); }
+.rel-arr  { color: var(--text-muted); }
+.rel-obj  { color: var(--text-dim); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.no-rels  { font-size: 11px; color: var(--text-muted); text-align: center; padding: 10px 0; }
+
+/* ── Edge panel rows ────────────────────────────────── */
+.pe-row { display:flex; gap:8px; align-items:baseline; padding:3px 0; font-size:12px; }
+.pe-lbl { color:var(--text-muted); min-width:72px; flex-shrink:0; font-size:11px; }
+.pe-val { color:var(--text); font-family:var(--mono); font-size:11px; word-break:break-all; }
+
+/* ── Library actions ────────────────────────────────── */
+.lib-actions { padding: 6px 0 0; }
+
+/* ── Forms ──────────────────────────────────────────── */
+.fg { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+.fg:last-child { margin-bottom: 0; }
+.fl { font-size: 11px; color: var(--text-dim); }
+.fi, .fs, .fta {
+  width: 100%; background: var(--surface-2); border: 1px solid var(--border-2);
+  border-radius: var(--rs); padding: 6px 8px;
+  color: var(--text); font-size: 12px; font-family: var(--font);
+  transition: border-color .15s;
+}
+.fi:focus, .fs:focus, .fta:focus { outline: none; border-color: var(--accent); }
+.fi.mono { font-family: var(--mono); font-size: 10px; }
+.fta { resize: vertical; min-height: 56px; }
+.fs  { appearance: none; cursor: pointer; }
+
+/* ── Buttons ────────────────────────────────────────── */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  padding: 6px 12px; border-radius: var(--rs);
+  font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap;
+  border: 1px solid transparent; transition: background .1s, opacity .1s;
+  font-family: var(--font);
+}
+.btn:disabled { opacity: .4; cursor: default; pointer-events: none; }
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-primary:hover { background: var(--accent-h); }
+.btn-ghost   { background: transparent; color: var(--text-dim); border-color: var(--border-2); }
+.btn-ghost:hover { background: var(--surface-2); color: var(--text); }
+.btn-danger  { background: transparent; color: var(--danger); border-color: rgba(239,68,68,.3); }
+.btn-danger:hover { background: rgba(239,68,68,.1); }
+.btn-sm  { padding: 4px 8px; font-size: 11px; }
+.btn-full { width: 100%; }
+
+/* ── Modal ──────────────────────────────────────────── */
+.overlay {
+  position: fixed; inset: 0; z-index: 200;
+  background: rgba(0,0,0,.72); backdrop-filter: blur(4px);
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0; pointer-events: none; transition: opacity .15s;
+}
+.overlay.open { opacity: 1; pointer-events: all; }
+.modal {
+  background: var(--surface); border: 1px solid var(--border-2);
+  border-radius: 10px; padding: 24px;
+  width: 440px; max-width: 92vw; max-height: 88vh; overflow-y: auto;
+  box-shadow: 0 24px 60px rgba(0,0,0,.65);
+  transform: translateY(-6px); transition: transform .15s;
+}
+.overlay.open .modal { transform: translateY(0); }
+.modal-title { font-size: 15px; font-weight: 600; margin-bottom: 20px; }
+.modal-body  { display: flex; flex-direction: column; gap: 14px; }
+.modal-foot  { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+
+.type-chips { display: flex; gap: 5px; flex-wrap: wrap; }
+.chip {
+  padding: 4px 10px; border-radius: 20px; font-size: 11px; cursor: pointer;
+  border: 1px solid var(--border-2); background: var(--surface-2); color: var(--text-dim);
+  transition: all .1s;
+}
+.chip.sel[data-t="class"]      { background: rgba(59,130,246,.14); color: var(--c-class);      border-color: var(--c-class); }
+.chip.sel[data-t="property"]   { background: rgba(168,85,247,.14); color: var(--c-property);   border-color: var(--c-property); }
+.chip.sel[data-t="individual"] { background: rgba(16,185,129,.14); color: var(--c-individual); border-color: var(--c-individual); }
+.chip.sel[data-t="datatype"]   { background: rgba(245,158,11,.14); color: var(--c-datatype);   border-color: var(--c-datatype); }
+.chip.sel[data-t="vocabulary"] { background: rgba(100,116,139,.14); color: var(--c-vocabulary);border-color: var(--c-vocabulary); }
+
+.pred-list {
+  max-height: 130px; overflow-y: auto; margin-top: 4px;
+  border: 1px solid var(--border-2); border-radius: var(--rs); background: var(--surface-2);
+}
+.pred-item {
+  padding: 6px 10px; font-size: 11px; cursor: pointer;
+  transition: background .1s; display: flex; align-items: center; gap: 8px;
+}
+.pred-item:hover { background: var(--surface-3); }
+.pred-code { color: var(--c-property); font-family: var(--mono); }
+.pred-lbl  { color: var(--text-dim); }
+.pred-chosen { margin-top: 5px; font-size: 11px; color: var(--c-property); font-family: var(--mono); display: none; }
+
+/* ── Parent search dropdown ─────────────────────────── */
+.parent-wrap { position: relative; }
+.parent-dropdown {
+  display: none; position: absolute; width: 100%; top: calc(100% + 2px); z-index: 20;
+  border: 1px solid var(--border-2); border-radius: var(--rs); background: var(--surface-2);
+  max-height: 150px; overflow-y: auto;
+  box-shadow: 0 8px 20px rgba(0,0,0,.5);
+}
+.parent-item {
+  padding: 6px 10px; font-size: 11px; cursor: pointer;
+  display: flex; align-items: center; gap: 7px; transition: background .1s;
+}
+.parent-item:hover { background: var(--surface-3); }
+.parent-badge-mini {
+  font-size: 9px; padding: 1px 4px; border-radius: 3px;
+  background: rgba(255,255,255,.06); color: var(--text-dim); flex-shrink: 0;
+}
+.parent-chosen-row {
+  display: none; margin-top: 5px; align-items: center; gap: 6px;
+}
+.parent-chosen-row.visible { display: flex; }
+.parent-clear {
+  background: none; border: none; color: var(--text-muted);
+  cursor: pointer; font-size: 15px; line-height: 1; padding: 0;
+}
+.parent-clear:hover { color: var(--danger); }
+
+/* ── Node parent indicator ──────────────────────────── */
+.node-parent {
+  font-size: 9px; color: var(--text-muted); font-family: var(--mono);
+  padding: 0 10px 6px 10px; display: flex; align-items: center; gap: 4px;
+  border-top: 1px solid var(--border); margin-top: 1px; padding-top: 5px;
+}
+.node-parent::before { content: '↑'; font-size: 8px; opacity: .5; }
+
+/* ── Hierarchy edges ────────────────────────────────── */
+.hier-path {
+  fill: none; stroke: #252525; stroke-width: 1.5;
+  stroke-dasharray: 5 4; pointer-events: none;
+}
+
+.info-box {
+  font-size: 11px; color: var(--text-muted); padding: 10px 12px;
+  background: var(--surface-2); border-radius: var(--rs); line-height: 1.6;
+}
+
+/* ── Context Menu ───────────────────────────────────── */
+.ctx-menu {
+  position: fixed; z-index: 300;
+  background: var(--surface); border: 1px solid var(--border-2);
+  border-radius: var(--r); min-width: 152px; overflow: hidden;
+  box-shadow: 0 8px 24px rgba(0,0,0,.55);
+  opacity: 0; pointer-events: none; transform: scale(.97);
+  transition: opacity .1s, transform .1s;
+}
+.ctx-menu.open { opacity: 1; pointer-events: all; transform: scale(1); }
+.ctx-item { padding: 8px 13px; font-size: 12px; cursor: pointer; color: var(--text); transition: background .1s; }
+.ctx-item:hover { background: var(--surface-2); }
+.ctx-item.red { color: var(--danger); }
+.ctx-sep { height: 1px; background: var(--border); margin: 3px 0; }
+
+/* ── Toasts ─────────────────────────────────────────── */
+.toasts {
+  position: fixed; bottom: 20px; right: 20px; z-index: 400;
+  display: flex; flex-direction: column; gap: 7px;
+}
+.toast {
+  background: var(--surface-3); border: 1px solid var(--border-2);
+  border-radius: var(--r); padding: 9px 13px; font-size: 12px;
+  box-shadow: 0 4px 14px rgba(0,0,0,.45);
+  animation: toastIn .18s ease;
+}
+.toast.ok  { border-left: 3px solid var(--success); }
+.toast.err { border-left: 3px solid var(--danger); }
+@keyframes toastIn { from { opacity:0; transform: translateY(6px); } to { opacity:1; transform: none; } }
+
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border-2); border-radius: 2px; }
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ── Topbar ───────────────────────────────────────── -->
+  <header class="topbar">
+    <div class="topbar-brand">
+      <span class="brand-name">InfiniteStack</span>
+      <span class="brand-sep">/</span>
+      <span class="brand-page">Ontology Editor</span>
+    </div>
+    <div class="topbar-diagram">
+      <span class="diagram-name" id="diag-name">Untitled</span>
+      <button class="topbar-btn" onclick="newDiagram()" title="New diagram">New</button>
+      <button class="topbar-btn" onclick="openDiagramsModal()" title="Open saved diagram">Open</button>
+      <button class="topbar-btn primary" id="btn-save-diag" onclick="saveDiagram()" title="Save diagram">Save</button>
+    </div>
+    <div class="topbar-meta" id="top-meta">0 nodes · 0 edges</div>
+  </header>
+
+  <div class="layout">
+
+    <!-- ── Left Palette ─────────────────────────────────── -->
+    <aside class="palette">
+      <div class="palette-section">
+        <div class="sect-title">Add Entity</div>
+        <button class="type-btn" onclick="openCreateModal('class')">
+          <span class="dot dot-class"></span>Class
+        </button>
+        <button class="type-btn" onclick="openCreateModal('property')">
+          <span class="dot dot-property"></span>Property
+        </button>
+        <button class="type-btn" onclick="openCreateModal('individual')">
+          <span class="dot dot-individual"></span>Individual
+        </button>
+        <button class="type-btn" onclick="openCreateModal('datatype')">
+          <span class="dot dot-datatype"></span>Datatype
+        </button>
+        <button class="type-btn" onclick="openCreateModal('vocabulary')">
+          <span class="dot dot-vocabulary"></span>Vocabulary
+        </button>
+      </div>
+
+      <div class="palette-section">
+        <div class="sect-title">External</div>
+        <button class="type-btn" onclick="openExt()">
+          <span class="dot dot-vocabulary"></span>External Resource
+        </button>
+      </div>
+
+      <div class="palette-section">
+        <div class="sect-title">Library</div>
+
+        <div class="lib-type-filter" id="lib-type-filter">
+          <button class="lib-chip active" data-f="all"        onclick="setLibFilter('all')">All</button>
+          <button class="lib-chip"        data-f="class"      onclick="setLibFilter('class')">Class</button>
+          <button class="lib-chip"        data-f="property"   onclick="setLibFilter('property')">Prop</button>
+          <button class="lib-chip"        data-f="individual" onclick="setLibFilter('individual')">Ind</button>
+          <button class="lib-chip"        data-f="external"   onclick="setLibFilter('external')">Ext</button>
+        </div>
+
+        <div class="lib-search-wrap">
+          <input class="fi" id="lib-search" placeholder="Filter…"
+                 oninput="onLibSearch(this.value)" autocomplete="off">
+          <button class="lib-clear-btn" id="lib-clear" onclick="clearLibSearch()" title="Clear">×</button>
+        </div>
+
+        <div class="lib-list" id="lib-list">
+          <div class="lib-loading">Loading…</div>
+        </div>
+        <div class="lib-actions">
+          <button class="btn btn-ghost btn-sm btn-full"
+                  onclick="document.getElementById('ttl-input').click()">↑ Import TTL</button>
+          <input type="file" id="ttl-input" accept=".ttl" style="display:none" onchange="importTtl(this)">
+        </div>
+      </div>
+
+      <div class="palette-section">
+        <div class="sect-title">Legend</div>
+        <div class="legend-row"><span class="dot dot-class"></span>Class</div>
+        <div class="legend-row"><span class="dot dot-property"></span>Property</div>
+        <div class="legend-row"><span class="dot dot-individual"></span>Individual</div>
+        <div class="legend-row"><span class="dot dot-datatype"></span>Datatype</div>
+        <div class="legend-row"><span class="dot dot-vocabulary"></span>Vocabulary</div>
+      </div>
+
+      <div class="palette-section">
+        <div class="sect-title">View</div>
+        <div class="view-controls">
+          <button class="icon-btn" onclick="zoomBy(.2)" title="Zoom in">+</button>
+          <button class="icon-btn" onclick="zoomBy(-.2)" title="Zoom out">−</button>
+          <button class="icon-btn wide" onclick="fitView()" title="Fit all nodes">Fit</button>
+        </div>
+      </div>
+
+      <div class="palette-section">
+        <div class="stats-block" id="sidebar-stats"></div>
+      </div>
+    </aside>
+
+    <!-- ── Canvas ───────────────────────────────────────── -->
+    <div class="canvas-outer" id="canvas-outer">
+      <div class="canvas-transform" id="canvas-transform">
+        <svg id="canvas-svg" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5"
+                    markerWidth="5" markerHeight="5" orient="auto">
+              <path d="M0 0 L10 5 L0 10z" fill="#2d2d2d"/>
+            </marker>
+            <marker id="arr-a" viewBox="0 0 10 10" refX="9" refY="5"
+                    markerWidth="5" markerHeight="5" orient="auto">
+              <path d="M0 0 L10 5 L0 10z" fill="#5865f2"/>
+            </marker>
+          </defs>
+          <g id="hierarchy-group"></g>
+          <g id="edges-group"></g>
+          <path id="edge-preview" d="" visibility="hidden" marker-end="url(#arr-a)"/>
+        </svg>
+        <div id="nodes-layer"></div>
+      </div>
+      <div class="canvas-hint">Double-click to add node · Drag right port to connect</div>
+      <div id="zoom-indicator">100%</div>
+    </div>
+
+    <!-- ── Right Panel ──────────────────────────────────── -->
+    <aside class="panel" id="panel">
+      <div class="panel-empty" id="panel-empty">
+        <div class="panel-empty-glyph">⬡</div>
+        <div style="font-size:12px">Select a node to view<br>and edit its properties</div>
+      </div>
+      <div class="panel-detail hidden" id="panel-detail">
+        <div class="panel-head">
+          <span class="type-badge" id="pd-badge"></span>
+          <span class="panel-head-title" id="pd-title"></span>
+          <button class="close-btn" onclick="deselect()">×</button>
+        </div>
+        <div class="panel-scroll">
+          <div>
+            <div class="panel-sect-title">Properties</div>
+            <div class="fg"><label class="fl">Label</label>
+              <input class="fi" id="pd-label" type="text"></div>
+            <div class="fg"><label class="fl">URI</label>
+              <input class="fi mono" id="pd-uri" type="text"></div>
+            <div class="fg"><label class="fl">Code</label>
+              <input class="fi mono" id="pd-code" type="text"></div>
+            <div class="fg"><label class="fl">Status</label>
+              <select class="fs" id="pd-status">
+                <option value="active">active</option>
+                <option value="draft">draft</option>
+                <option value="deprecated">deprecated</option>
+              </select>
+            </div>
+            <div class="fg"><label class="fl">Description</label>
+              <textarea class="fta" id="pd-desc"></textarea></div>
+          </div>
+          <div>
+            <div class="panel-sect-title">Outgoing Relations</div>
+            <div id="pd-rels"></div>
+          </div>
+        </div>
+        <div class="panel-foot">
+          <button class="btn btn-primary btn-full" onclick="savePanel()">Save Changes</button>
+          <div class="panel-foot-row">
+            <button class="btn btn-ghost btn-sm" style="flex:1" onclick="removeFromDiagram(selected)">Remove</button>
+            <button class="btn btn-ghost btn-sm" style="flex:1" onclick="deprecateSelected()">Deprecate</button>
+            <button class="btn btn-danger btn-sm" style="flex:1" onclick="deleteSelected()">Delete</button>
+          </div>
+        </div>
+      </div>
+      <!-- ── Edge detail panel ────────────────────────── -->
+      <div class="panel-detail hidden" id="panel-edge">
+        <div class="panel-head">
+          <span class="type-badge et-property">relation</span>
+          <span class="panel-head-title">Relation</span>
+          <button class="close-btn" onclick="deselect()">×</button>
+        </div>
+        <div class="panel-scroll">
+          <div>
+            <div class="panel-sect-title">Triple</div>
+            <div class="pe-row"><span class="pe-lbl">Subject</span><span class="pe-val" id="pe-subject"></span></div>
+            <div class="pe-row"><span class="pe-lbl">Predicate</span><span class="pe-val" id="pe-predicate"></span></div>
+            <div class="pe-row"><span class="pe-lbl">Object</span><span class="pe-val" id="pe-object"></span></div>
+          </div>
+          <div>
+            <div class="panel-sect-title">Metadata</div>
+            <div class="pe-row"><span class="pe-lbl">Status</span><span class="pe-val" id="pe-status"></span></div>
+            <div class="pe-row"><span class="pe-lbl">Confidence</span><span class="pe-val" id="pe-conf"></span></div>
+            <div class="pe-row"><span class="pe-lbl">Source</span><span class="pe-val" id="pe-source"></span></div>
+          </div>
+        </div>
+        <div class="panel-foot">
+          <button class="btn btn-danger btn-full" onclick="deleteEdge(selectedEdgeId)">Delete Relation</button>
+        </div>
+      </div>
+    </aside>
+
+  </div><!-- /layout -->
+</div><!-- /app -->
+
+<!-- ── Diagram List Modal ──────────────────────────────── -->
+<div class="overlay" id="ov-diagrams">
+  <div class="modal">
+    <div class="modal-title">Open Diagram</div>
+    <div class="modal-body">
+      <div class="diag-list" id="diag-list">
+        <div class="diag-empty">Loading…</div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="close_('ov-diagrams')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Diagram Save-As Modal ───────────────────────────── -->
+<div class="overlay" id="ov-saveas">
+  <div class="modal">
+    <div class="modal-title">Save Diagram As</div>
+    <div class="modal-body">
+      <div class="fg">
+        <label class="fl">Name *</label>
+        <input class="fi" id="saveas-name" placeholder="e.g. Agricultural Domain View">
+      </div>
+      <div class="fg">
+        <label class="fl">Description</label>
+        <textarea class="fta" id="saveas-desc" placeholder="Optional…"></textarea>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="close_('ov-saveas')">Cancel</button>
+      <button class="btn btn-primary" id="btn-saveas" onclick="confirmSaveAs()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Create Entity Modal ─────────────────────────────── -->
+<div class="overlay" id="ov-create">
+  <div class="modal">
+    <div class="modal-title">New Entity</div>
+    <div class="modal-body">
+      <div class="fg">
+        <label class="fl">Entity Type</label>
+        <div class="type-chips">
+          <button class="chip" data-t="class"      onclick="pickType('class')">class</button>
+          <button class="chip" data-t="property"   onclick="pickType('property')">property</button>
+          <button class="chip" data-t="individual" onclick="pickType('individual')">individual</button>
+          <button class="chip" data-t="datatype"   onclick="pickType('datatype')">datatype</button>
+          <button class="chip" data-t="vocabulary" onclick="pickType('vocabulary')">vocabulary</button>
+        </div>
+      </div>
+      <div class="fg">
+        <label class="fl">Label *</label>
+        <input class="fi" id="m-label" placeholder="e.g. AnalyticalVariable" oninput="autoSlug()">
+      </div>
+      <div class="fg">
+        <label class="fl">URI *</label>
+        <input class="fi mono" id="m-uri"
+               placeholder="https://infinitestack.scicrop.com/ontology/…">
+      </div>
+      <div class="fg">
+        <label class="fl">Code *</label>
+        <input class="fi mono" id="m-code" placeholder="e.g. AnalyticalVariable">
+      </div>
+      <div class="fg">
+        <label class="fl">Parent <span style="color:var(--text-muted);font-weight:400">(optional — para hierarquia)</span></label>
+        <div class="parent-wrap">
+          <input class="fi" id="m-parent-search" placeholder="Buscar entidade pai…"
+                 oninput="searchParent(this.value)" autocomplete="off">
+          <div class="parent-dropdown" id="m-parent-list"></div>
+        </div>
+        <div class="parent-chosen-row" id="m-parent-chosen">
+          <span style="font-size:11px;color:var(--text-muted)">Parent:</span>
+          <span id="m-parent-name" style="font-size:11px;font-family:var(--mono)"></span>
+          <button type="button" class="parent-clear" onclick="clearParent()" title="Remover parent">×</button>
+        </div>
+        <input type="hidden" id="m-parent-id">
+      </div>
+      <div class="fg">
+        <label class="fl">Description</label>
+        <textarea class="fta" id="m-desc" placeholder="Optional…"></textarea>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="closeCreate()">Cancel</button>
+      <button class="btn btn-primary" id="btn-create" onclick="submitCreate()">Create Entity</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Connect Modal ──────────────────────────────────── -->
+<div class="overlay" id="ov-connect">
+  <div class="modal">
+    <div class="modal-title">Connect Entities</div>
+    <div class="modal-body">
+      <div class="fg">
+        <label class="fl">Subject</label>
+        <input class="fi" id="cn-subj" readonly style="opacity:.55">
+      </div>
+      <div class="fg">
+        <label class="fl">Predicate *</label>
+        <input class="fi" id="cn-pred-search" placeholder="Search properties…"
+               oninput="filterPreds()">
+        <div class="pred-list" id="cn-pred-list"></div>
+        <div class="pred-chosen" id="cn-pred-chosen"></div>
+        <input type="hidden" id="cn-pred-id">
+      </div>
+      <div class="fg">
+        <label class="fl">Object</label>
+        <input class="fi" id="cn-obj" readonly style="opacity:.55">
+      </div>
+      <div class="info-box">
+        Predicates are entities of type <span style="color:var(--c-property);font-family:var(--mono)">property</span>.
+        Create them first if the list is empty.
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="closeConnect()">Cancel</button>
+      <button class="btn btn-primary" id="btn-connect" onclick="submitConnect()">Create Relation</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Context Menu ───────────────────────────────────── -->
+<div class="ctx-menu" id="ctx-menu">
+  <div class="ctx-item" onclick="ctxSelect()">View Properties</div>
+  <div class="ctx-sep"></div>
+  <div class="ctx-item" onclick="ctxRemove()">Remove from Diagram</div>
+  <div class="ctx-sep"></div>
+  <div class="ctx-item" onclick="ctxDeprecate()">Deprecate</div>
+  <div class="ctx-item red" onclick="ctxDelete()">Delete Entity</div>
+</div>
+
+<!-- ── External Resource Modal ───────────────────────── -->
+<div class="overlay" id="ov-ext">
+  <div class="modal">
+    <div class="modal-title">External Resource</div>
+
+    <div class="ext-tabs">
+      <button class="ext-tab active" id="ext-tab-ns"   onclick="extTab('ns')">Namespace</button>
+      <button class="ext-tab"        id="ext-tab-term" onclick="extTab('term')">Term</button>
+    </div>
+
+    <!-- ── Namespace mode ── -->
+    <div id="ext-ns-panel" class="modal-body">
+      <div class="fg">
+        <label class="fl">Prefix *</label>
+        <input class="fi mono" id="ext-prefix" placeholder="unit, qudt, sosa, rdfs…">
+      </div>
+      <div class="fg">
+        <label class="fl">Base URI *</label>
+        <input class="fi mono" id="ext-base-uri"
+               placeholder="http://qudt.org/vocab/unit/"
+               oninput="extNsPreview()">
+      </div>
+      <div class="fg">
+        <label class="fl">Label</label>
+        <input class="fi" id="ext-ns-label" placeholder="e.g. QUDT Units Vocabulary">
+      </div>
+      <div class="uri-preview" id="ext-ns-preview"></div>
+    </div>
+
+    <!-- ── Term mode ── -->
+    <div id="ext-term-panel" class="modal-body" style="display:none">
+      <div class="fg">
+        <label class="fl">Namespace *</label>
+        <select class="fs" id="ext-ns-select" onchange="extTermPreview()">
+          <option value="">Select namespace…</option>
+        </select>
+      </div>
+      <div class="fg">
+        <label class="fl">Local name *</label>
+        <input class="fi mono" id="ext-local"
+               placeholder="MilliM, kilogram, ObservableProperty…"
+               oninput="extTermPreview()">
+      </div>
+      <div class="fg">
+        <label class="fl">Label</label>
+        <input class="fi" id="ext-term-label" placeholder="e.g. Millimetre">
+      </div>
+      <div class="uri-preview visible" id="ext-term-preview">
+        Select a namespace and enter a local name to preview the URI.
+      </div>
+    </div>
+
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="closeExt()">Cancel</button>
+      <button class="btn btn-primary" id="btn-ext" onclick="submitExt()">Add Resource</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Edge Context Menu ──────────────────────────────── -->
+<div class="ctx-menu" id="ctx-edge-menu">
+  <div style="padding:6px 13px 4px;font-size:10px;color:var(--text-muted);cursor:default;letter-spacing:.04em">RELATION</div>
+  <div class="ctx-sep"></div>
+  <div class="ctx-item red" onclick="deleteEdgeCtx()">Delete Relation</div>
+</div>
+
+<!-- ── Toasts ─────────────────────────────────────────── -->
+<div class="toasts" id="toasts"></div>
+
+<script>
+'use strict';
+
+/* ─────────────────────────────────────────────────────────────
+   STATE
+───────────────────────────────────────────────────────────── */
+const nodes = new Map();   // entityId -> { x, y, entity }
+const edges = new Map();   // relationId -> { sourceId, targetId, relation }
+
+let pan  = { x: 100, y: 80 };
+let zoom = 1;
+
+// Interaction state
+let drag      = null;  // { kind:'pan'|'node', nodeId?, sx,sy, ox,oy }
+let drawing   = null;  // { sourceId, x1, y1 }
+let ctxTarget = null;
+let selected  = null;
+let spawnAt   = null;  // { x, y } canvas coords from dblclick
+
+// Relation modal state
+let allProps   = [];
+let chosenPred = null;
+let connectIds = { src: null, tgt: null };
+
+// Edge selection state
+let selectedEdgeId = null;
+let ctxEdgeId      = null;
+
+// Parent modal state
+let chosenParentId = null;
+
+const BASE_URI = 'https://infinitestack.scicrop.com/ontology/';
+
+/* ─────────────────────────────────────────────────────────────
+   ELEMENTS
+───────────────────────────────────────────────────────────── */
+const outer     = document.getElementById('canvas-outer');
+const xform     = document.getElementById('canvas-transform');
+const nodesLayer= document.getElementById('nodes-layer');
+const edgesGrp  = document.getElementById('edges-group');
+const preview   = document.getElementById('edge-preview');
+
+/* ─────────────────────────────────────────────────────────────
+   CANVAS TRANSFORM
+───────────────────────────────────────────────────────────── */
+function applyXform() {
+  xform.style.transform = `translate(${pan.x}px,${pan.y}px) scale(${zoom})`;
+  document.getElementById('zoom-indicator').textContent = Math.round(zoom * 100) + '%';
+}
+
+function s2c(sx, sy) {   // screen → canvas coords
+  const r = outer.getBoundingClientRect();
+  return { x: (sx - r.left - pan.x) / zoom, y: (sy - r.top - pan.y) / zoom };
+}
+
+function zoomBy(d) {
+  const cx = outer.clientWidth / 2, cy = outer.clientHeight / 2;
+  zoomAt(cx, cy, zoom + d);
+}
+
+function zoomAt(sx, sy, nz) {
+  const r = outer.getBoundingClientRect();
+  const mx = sx - r.left, my = sy - r.top;
+  nz = Math.max(0.15, Math.min(3, nz));
+  pan.x = mx - (mx - pan.x) * (nz / zoom);
+  pan.y = my - (my - pan.y) * (nz / zoom);
+  zoom = nz;
+  applyXform();
+}
+
+function fitView() {
+  if (!nodes.size) { pan = { x: 100, y: 80 }; zoom = 1; applyXform(); return; }
+  let x0=Infinity, y0=Infinity, x1=-Infinity, y1=-Infinity;
+  nodes.forEach(n => {
+    const el = nodeEl(n.entity.id);
+    const w = el ? el.offsetWidth : 210, h = el ? el.offsetHeight : 72;
+    x0=Math.min(x0,n.x); y0=Math.min(y0,n.y);
+    x1=Math.max(x1,n.x+w); y1=Math.max(y1,n.y+h);
+  });
+  const pad=60, vw=outer.clientWidth, vh=outer.clientHeight;
+  zoom = Math.max(0.15, Math.min(1.5,
+    Math.min(vw/(x1-x0+pad*2), vh/(y1-y0+pad*2))));
+  pan.x = (vw - (x1-x0)*zoom)/2 - x0*zoom;
+  pan.y = (vh - (y1-y0)*zoom)/2 - y0*zoom;
+  applyXform();
+}
+
+/* ─────────────────────────────────────────────────────────────
+   NODE LIFECYCLE
+───────────────────────────────────────────────────────────── */
+function addNode(entity, x, y, silent) {
+  nodes.set(entity.id, { x, y, entity });
+  renderNode(entity.id);
+  if (!silent) markDirty();
+  redrawHierarchy();
+  // If entity is new (not in library cache), prepend it
+  if (!libItems.find(e => e.id === entity.id)) {
+    libItems.unshift(entity);
+    renderLibrary();
+  }
+  tick();
+}
+
+function renderNode(id) {
+  nodeEl(id)?.remove();
+  const n = nodes.get(id); if (!n) return;
+  const e = n.entity;
+
+  const el = document.createElement('div');
+  el.className = `node et-${e.entityType} st-${e.status}` + (id===selected?' selected':'');
+  el.dataset.id = id;
+  el.style.left = n.x+'px'; el.style.top = n.y+'px';
+
+  const parentNode = e.parentId ? nodes.get(e.parentId) : null;
+  const parentSnippet = parentNode
+    ? `<div class="node-parent">${esc(parentNode.entity.label || parentNode.entity.code)}</div>`
+    : '';
+
+  el.innerHTML = `
+    <div class="port port-in"  data-id="${id}" data-s="in"></div>
+    <div class="node-header">
+      <span class="type-badge">${e.entityType}</span>
+      <span class="node-label" title="${esc(e.label||'')}">${esc(e.label||'—')}</span>
+    </div>
+    <div class="node-body">
+      <span class="node-code">${esc(e.code||'')}</span>
+    </div>
+    ${parentSnippet}
+    <div class="port port-out" data-id="${id}" data-s="out"></div>`;
+
+  nodesLayer.appendChild(el);
+  wireNode(el, id);
+}
+
+function wireNode(el, id) {
+  el.addEventListener('click', ev => {
+    if (ev.target.classList.contains('port')) return;
+    ev.stopPropagation();
+    selectNode(id);
+  });
+
+  el.querySelector('.node-header').addEventListener('mousedown', ev => {
+    if (ev.button !== 0) return;
+    ev.stopPropagation();
+    const n = nodes.get(id);
+    drag = { kind:'node', nodeId:id, sx:ev.clientX, sy:ev.clientY, ox:n.x, oy:n.y };
+  });
+
+  el.addEventListener('contextmenu', ev => {
+    ev.preventDefault(); ev.stopPropagation();
+    ctxTarget = id;
+    showCtx(ev.clientX, ev.clientY);
+  });
+
+  // Drag from output port → start drawing edge
+  el.querySelector('.port-out').addEventListener('mousedown', ev => {
+    if (ev.button !== 0) return;
+    ev.stopPropagation();
+    const p = portXY(id, 'out');
+    drawing = { sourceId: id, x1: p.x, y1: p.y };
+  });
+
+  // Drop on input port → open connect modal
+  el.querySelector('.port-in').addEventListener('mouseup', ev => {
+    if (!drawing || drawing.sourceId === id) return;
+    ev.stopPropagation();
+    const src = drawing.sourceId;
+    drawing = null;
+    hidePreview();
+    openConnect(src, id);
+  });
+}
+
+function nodeEl(id) { return document.querySelector(`.node[data-id="${id}"]`); }
+
+function portXY(id, side) {
+  const n = nodes.get(id); if (!n) return {x:0,y:0};
+  const el = nodeEl(id);
+  const w = el ? el.offsetWidth : 210, h = el ? el.offsetHeight : 72;
+  return side==='out' ? {x:n.x+w, y:n.y+h/2} : {x:n.x, y:n.y+h/2};
+}
+
+/* ─────────────────────────────────────────────────────────────
+   EDGE LIFECYCLE
+───────────────────────────────────────────────────────────── */
+function addEdge(relation, srcId, tgtId, silent) {
+  edges.set(relation.id, { sourceId:srcId, targetId:tgtId, relation });
+  renderEdge(relation.id);
+  if (!silent) markDirty();
+  tick();
+}
+
+function renderEdge(id) {
+  edgesGrp.querySelector(`[data-eid="${id}"]`)?.remove();
+  const edge = edges.get(id); if (!edge) return;
+  const s = portXY(edge.sourceId, 'out');
+  const t = portXY(edge.targetId, 'in');
+  if (!s||!t) return;
+
+  const g = svgEl('g'); g.dataset.eid = id;
+
+  const path = svgEl('path');
+  path.setAttribute('d', bz(s.x, s.y, t.x, t.y));
+  path.setAttribute('class', 'edge-path' + (id === selectedEdgeId ? ' selected' : ''));
+  path.setAttribute('marker-end', 'url(#arr)');
+  path.addEventListener('click', ev => { ev.stopPropagation(); selectEdge(id); });
+  path.addEventListener('contextmenu', ev => {
+    ev.preventDefault(); ev.stopPropagation();
+    selectEdge(id);
+    showEdgeCtx(ev.clientX, ev.clientY, id);
+  });
+
+  const predNode = nodes.get(edge.relation.predicateId);
+  const predLib  = predNode ? null : libItems.find(i => i.id === edge.relation.predicateId);
+  const lbl = predNode ? (predNode.entity.code || predNode.entity.label)
+            : predLib  ? (predLib.code || predLib.label)
+            : `#${edge.relation.predicateId}`;
+  if (lbl) {
+    const tx = svgEl('text');
+    tx.setAttribute('x', (s.x+t.x)/2);
+    tx.setAttribute('y', (s.y+t.y)/2 - 7);
+    tx.setAttribute('class', 'edge-label');
+    tx.setAttribute('text-anchor', 'middle');
+    tx.textContent = lbl;
+    g.appendChild(tx);
+  }
+
+  g.appendChild(path);
+  edgesGrp.appendChild(g);
+}
+
+function redrawEdges() { edges.forEach((_,id) => renderEdge(id)); }
+
+function redrawHierarchy() {
+  const grp = document.getElementById('hierarchy-group');
+  grp.innerHTML = '';
+  nodes.forEach((child, childId) => {
+    const parentId = child.entity.parentId;
+    if (!parentId || !nodes.has(parentId)) return;
+    const s = portXY(parentId, 'out');
+    const t = portXY(childId,  'in');
+    if (!s || !t) return;
+    const path = svgEl('path');
+    path.setAttribute('d', bz(s.x, s.y, t.x, t.y));
+    path.setAttribute('class', 'hier-path');
+    path.setAttribute('marker-end', 'url(#arr)');
+    grp.appendChild(path);
+  });
+}
+
+function bz(x1,y1,x2,y2) {
+  const dx = Math.max(Math.abs(x2-x1)*.44, 55);
+  return `M${x1} ${y1} C${x1+dx} ${y1},${x2-dx} ${y2},${x2} ${y2}`;
+}
+
+function hidePreview() { preview.setAttribute('visibility','hidden'); }
+
+function svgEl(tag) { return document.createElementNS('http://www.w3.org/2000/svg', tag); }
+
+/* ─────────────────────────────────────────────────────────────
+   CANVAS EVENTS
+───────────────────────────────────────────────────────────── */
+outer.addEventListener('dblclick', ev => {
+  if (ev.target.closest('.node')) return;
+  spawnAt = s2c(ev.clientX, ev.clientY);
+  openCreateModal(null);
+});
+
+outer.addEventListener('mousedown', ev => {
+  if (ev.button !== 0) return;
+  closeCtx();
+  if (!ev.target.closest('.node') && !ev.target.closest('.port')) {
+    drag = { kind:'pan', sx:ev.clientX, sy:ev.clientY, ox:pan.x, oy:pan.y };
+    deselect();
+  }
+});
+
+outer.addEventListener('mousemove', ev => {
+  if (drag?.kind === 'pan') {
+    pan.x = drag.ox + (ev.clientX - drag.sx);
+    pan.y = drag.oy + (ev.clientY - drag.sy);
+    applyXform(); return;
+  }
+  if (drag?.kind === 'node') {
+    const n = nodes.get(drag.nodeId);
+    n.x = drag.ox + (ev.clientX - drag.sx) / zoom;
+    n.y = drag.oy + (ev.clientY - drag.sy) / zoom;
+    const el = nodeEl(drag.nodeId);
+    if (el) { el.style.left=n.x+'px'; el.style.top=n.y+'px'; }
+    redrawEdges(); redrawHierarchy(); return;
+  }
+  if (drawing) {
+    const p = s2c(ev.clientX, ev.clientY);
+    preview.setAttribute('d', bz(drawing.x1, drawing.y1, p.x, p.y));
+    preview.setAttribute('visibility','visible');
+  }
+});
+
+outer.addEventListener('mouseup', () => {
+  if (drag?.kind === 'node') markDirty();
+  drag = null;
+  if (drawing) { drawing = null; hidePreview(); }
+});
+
+outer.addEventListener('wheel', ev => {
+  ev.preventDefault();
+  zoomAt(ev.clientX, ev.clientY, zoom + (ev.deltaY > 0 ? -0.1 : 0.1));
+}, { passive: false });
+
+document.addEventListener('click', ev => {
+  if (!ev.target.closest('#ctx-menu'))      closeCtx();
+  if (!ev.target.closest('#ctx-edge-menu')) closeEdgeCtx();
+  if (ev.target === outer || ev.target === xform) clearEdgeSelection();
+  if (!ev.target.closest('.parent-wrap')) {
+    const list = document.getElementById('m-parent-list');
+    if (list) list.style.display = 'none';
+  }
+});
+
+/* ─────────────────────────────────────────────────────────────
+   SELECTION & PANEL
+───────────────────────────────────────────────────────────── */
+function selectNode(id) {
+  clearEdgeSelection();
+  document.querySelectorAll('.node.selected').forEach(n=>n.classList.remove('selected'));
+  selected = id;
+  nodeEl(id)?.classList.add('selected');
+  showPanel(id);
+}
+
+function deselect() {
+  document.querySelectorAll('.node.selected').forEach(n=>n.classList.remove('selected'));
+  selected = null;
+  document.getElementById('panel-empty').classList.remove('hidden');
+  document.getElementById('panel-detail').classList.add('hidden');
+  document.getElementById('panel-edge').classList.add('hidden');
+}
+
+async function showPanel(id) {
+  const n = nodes.get(id); if (!n) return;
+  const e = n.entity;
+  document.getElementById('panel-empty').classList.add('hidden');
+  document.getElementById('panel-detail').classList.remove('hidden');
+  document.getElementById('pd-badge').textContent = e.entityType;
+  document.getElementById('pd-badge').className = `type-badge et-${e.entityType}`;
+  document.getElementById('pd-title').textContent = e.label || e.code;
+  document.getElementById('pd-label').value   = e.label || '';
+  document.getElementById('pd-uri').value     = e.uri || '';
+  document.getElementById('pd-code').value    = e.code || '';
+  document.getElementById('pd-status').value  = e.status || 'active';
+  document.getElementById('pd-desc').value    = e.description || '';
+  await loadPanelRels(id);
+}
+
+async function loadPanelRels(id) {
+  const box = document.getElementById('pd-rels');
+  box.innerHTML = '<div class="no-rels">Loading…</div>';
+  try {
+    const rels = await api(`/api/relations/by-subject/${id}`);
+    if (!rels.length) { box.innerHTML='<div class="no-rels">No outgoing relations</div>'; return; }
+    box.innerHTML = rels.map(r => {
+      const pn   = nodes.get(r.predicateId);
+      const pLib = pn ? null : libItems.find(i => i.id === r.predicateId);
+      const on   = r.objectId ? nodes.get(r.objectId) : null;
+      const oLib = (r.objectId && !on) ? libItems.find(i => i.id === r.objectId) : null;
+      const pLbl = pn  ? (pn.entity.code||pn.entity.label)
+                 : pLib ? (pLib.code||pLib.label) : `#${r.predicateId}`;
+      const oLbl = on  ? (on.entity.label||on.entity.code)
+                 : oLib ? (oLib.label||oLib.code)
+                 : r.objectLiteral || (r.objectJson?'[json]':null) || (r.objectId?`#${r.objectId}`:'');
+      return `<div class="rel-item">
+        <span class="rel-pred">${esc(pLbl)}</span>
+        <span class="rel-arr">→</span>
+        <span class="rel-obj">${esc(oLbl||'')}</span>
+      </div>`;
+    }).join('');
+  } catch { box.innerHTML='<div class="no-rels">Failed to load</div>'; }
+}
+
+async function savePanel() {
+  if (!selected) return;
+  const n = nodes.get(selected);
+  try {
+    const updated = await api(`/api/entities/${selected}`, 'PUT', {
+      uri:         document.getElementById('pd-uri').value,
+      code:        document.getElementById('pd-code').value,
+      label:       document.getElementById('pd-label').value,
+      entityType:  n.entity.entityType,
+      status:      document.getElementById('pd-status').value,
+      description: document.getElementById('pd-desc').value,
+      parentId:    n.entity.parentId || null,
+    });
+    n.entity = updated;
+    const li = libItems.findIndex(e => e.id === updated.id);
+    if (li !== -1) { libItems[li] = updated; renderLibrary(); }
+    renderNode(selected);
+    redrawEdges();
+    showPanel(selected);
+    toast('Saved', 'ok');
+  } catch(e) { toast(e.message, 'err'); }
+}
+
+async function deprecateSelected() {
+  if (!selected || !confirm('Deprecate this entity?')) return;
+  try {
+    const u = await api(`/api/entities/${selected}/deprecate`,'PATCH');
+    nodes.get(selected).entity = u;
+    const li = libItems.findIndex(e => e.id === u.id);
+    if (li !== -1) { libItems[li] = u; renderLibrary(); }
+    renderNode(selected); showPanel(selected);
+    toast('Deprecated','ok');
+  } catch(e) { toast(e.message,'err'); }
+}
+
+async function deleteSelected() {
+  if (!selected || !confirm('Delete this entity? This cannot be undone.')) return;
+  try {
+    await api(`/api/entities/${selected}`,'DELETE');
+    nodeEl(selected)?.remove();
+    nodes.delete(selected);
+    edges.forEach((e,id) => {
+      if (e.sourceId===selected||e.targetId===selected) {
+        edgesGrp.querySelector(`[data-eid="${id}"]`)?.remove();
+        edges.delete(id);
+      }
+    });
+    deselect(); tick();
+    toast('Deleted','ok');
+  } catch(e) { toast(e.message,'err'); }
+}
+
+/* ─────────────────────────────────────────────────────────────
+   CREATE ENTITY MODAL
+───────────────────────────────────────────────────────────── */
+let curType = 'class';
+
+function openCreateModal(type) {
+  curType = type||'class';
+  document.getElementById('m-label').value = '';
+  document.getElementById('m-uri').value   = '';
+  document.getElementById('m-code').value  = '';
+  document.getElementById('m-desc').value  = '';
+  delete document.getElementById('m-uri').dataset.touched;
+  delete document.getElementById('m-code').dataset.touched;
+  clearParent();
+  pickType(curType);
+  open('ov-create');
+  setTimeout(()=>document.getElementById('m-label').focus(),80);
+}
+
+/* ─────────────────────────────────────────────────────────────
+   PARENT SEARCH
+───────────────────────────────────────────────────────────── */
+let parentSearchTimer = null;
+
+async function searchParent(q) {
+  const list = document.getElementById('m-parent-list');
+  clearTimeout(parentSearchTimer);
+  if (!q || q.length < 1) { list.style.display='none'; return; }
+  parentSearchTimer = setTimeout(async () => {
+    try {
+      const results = await api(`/api/entities/search?q=${encodeURIComponent(q)}&status=active`);
+      if (!results.length) { list.style.display='none'; return; }
+      list.innerHTML = results.slice(0, 8).map(e => `
+        <div class="parent-item"
+             onclick="chooseParent(${e.id},'${escQ(e.label||e.code)}','${escQ(e.entityType)}')">
+          <span class="parent-badge-mini" style="background:rgba(var(--c-${e.entityType}-rgb,255,255,255),.1)">${esc(e.entityType)}</span>
+          <span style="color:var(--text)">${esc(e.label||'')}</span>
+          <span style="color:var(--text-muted);font-family:var(--mono);font-size:10px">${esc(e.code)}</span>
+        </div>`).join('');
+      list.style.display = 'block';
+    } catch { list.style.display='none'; }
+  }, 200);
+}
+
+function chooseParent(id, label, type) {
+  chosenParentId = id;
+  document.getElementById('m-parent-id').value = id;
+  document.getElementById('m-parent-search').value = label;
+  const nameEl = document.getElementById('m-parent-name');
+  nameEl.textContent = label;
+  nameEl.style.color = `var(--c-${type})`;
+  document.getElementById('m-parent-chosen').classList.add('visible');
+  document.getElementById('m-parent-list').style.display = 'none';
+}
+
+function clearParent() {
+  chosenParentId = null;
+  document.getElementById('m-parent-id').value = '';
+  const search = document.getElementById('m-parent-search');
+  if (search) search.value = '';
+  document.getElementById('m-parent-chosen')?.classList.remove('visible');
+  const list = document.getElementById('m-parent-list');
+  if (list) list.style.display = 'none';
+}
+
+function closeCreate() { close_('ov-create'); spawnAt=null; }
+
+/* ── External Resource Modal ─────────────────────────── */
+let extMode = 'ns';
+
+function openExt() {
+  extMode = 'ns';
+  document.getElementById('ext-tab-ns').classList.add('active');
+  document.getElementById('ext-tab-term').classList.remove('active');
+  document.getElementById('ext-ns-panel').style.display = '';
+  document.getElementById('ext-term-panel').style.display = 'none';
+  document.getElementById('ext-prefix').value = '';
+  document.getElementById('ext-base-uri').value = '';
+  document.getElementById('ext-ns-preview').classList.remove('visible');
+  document.getElementById('ext-local').value = '';
+  document.getElementById('ext-term-preview').classList.remove('visible');
+  loadVocabs();
+  open('ov-ext');
+}
+
+function closeExt() { close_('ov-ext'); }
+
+function extTab(mode) {
+  extMode = mode;
+  document.getElementById('ext-tab-ns').classList.toggle('active', mode === 'ns');
+  document.getElementById('ext-tab-term').classList.toggle('active', mode === 'term');
+  document.getElementById('ext-ns-panel').style.display   = mode === 'ns'   ? '' : 'none';
+  document.getElementById('ext-term-panel').style.display = mode === 'term' ? '' : 'none';
+}
+
+async function loadVocabs() {
+  try {
+    const all = await api('/api/entities/search?entityType=vocabulary', 'GET');
+    const items = Array.isArray(all) ? all : [];
+    const sel = document.getElementById('ext-ns-select');
+    sel.innerHTML = '<option value="">— select namespace —</option>';
+    items.forEach(v => {
+      const opt = document.createElement('option');
+      opt.value = v.uri;
+      opt.textContent = `${v.code}: ${v.uri}`;
+      sel.appendChild(opt);
+    });
+    extTermPreview();
+  } catch(_) {}
+}
+
+function extNsPreview() {
+  const base = document.getElementById('ext-base-uri').value.trim();
+  const prev = document.getElementById('ext-ns-preview');
+  if (base) { prev.textContent = base; prev.classList.add('visible'); }
+  else { prev.classList.remove('visible'); }
+}
+
+function extTermPreview() {
+  const base  = document.getElementById('ext-ns-select').value;
+  const local = document.getElementById('ext-local').value.trim();
+  const prev  = document.getElementById('ext-term-preview');
+  if (base && local) { prev.textContent = base + local; prev.classList.add('visible'); }
+  else { prev.classList.remove('visible'); }
+}
+
+async function submitExt() {
+  const btn = document.getElementById('btn-ext');
+  btn.disabled = true;
+  try {
+    if (extMode === 'ns') {
+      const prefix  = document.getElementById('ext-prefix').value.trim();
+      const baseUri = document.getElementById('ext-base-uri').value.trim();
+      if (!prefix || !baseUri) { toast('Prefix and Base URI are required', 'err'); return; }
+      const e = await api('/api/entities', 'POST', {
+        label: prefix, uri: baseUri, code: prefix,
+        entityType: 'vocabulary', status: 'active',
+        description: `External namespace: ${baseUri}`,
+      });
+      if (!libItems.find(i => i.id === e.id)) { libItems.unshift(e); renderLibrary(); }
+      toast(`Namespace "${prefix}" added to Library`, 'ok');
+      closeExt();
+    } else {
+      const base  = document.getElementById('ext-ns-select').value;
+      const local = document.getElementById('ext-local').value.trim();
+      if (!base || !local) { toast('Namespace and local name are required', 'err'); return; }
+      const fullUri = base + local;
+      const label   = document.getElementById('ext-ns-label')?.value?.trim() || local;
+      const termLabel = document.getElementById('ext-term-label')?.value?.trim() || local;
+      const e = await api('/api/entities', 'POST', {
+        label: termLabel || local, uri: fullUri, code: local,
+        entityType: 'individual', status: 'active',
+        description: `External term: ${fullUri}`,
+      });
+      if (!libItems.find(i => i.id === e.id)) { libItems.unshift(e); renderLibrary(); }
+      toast(`Term "${local}" added to Library`, 'ok');
+      closeExt();
+    }
+  } catch(e) { toast(e.message, 'err'); }
+  finally { btn.disabled = false; }
+}
+
+function pickType(t) {
+  curType = t;
+  document.querySelectorAll('.chip').forEach(c=>{
+    c.classList.toggle('sel', c.dataset.t===t);
+  });
+}
+
+function autoSlug() {
+  const v = document.getElementById('m-label').value;
+  const slug = v.replace(/\s+/g,'_').replace(/[^a-zA-Z0-9_]/g,'');
+  if (!document.getElementById('m-uri').dataset.touched)
+    document.getElementById('m-uri').value = slug ? BASE_URI+slug : '';
+  if (!document.getElementById('m-code').dataset.touched)
+    document.getElementById('m-code').value = slug;
+}
+
+['m-uri','m-code'].forEach(id=>{
+  document.getElementById(id)?.addEventListener('input',function(){ this.dataset.touched='1'; });
+});
+
+async function submitCreate() {
+  const label=trim('m-label'), uri=trim('m-uri'), code=trim('m-code');
+  if (!label||!uri||!code) { toast('Label, URI e Code são obrigatórios','err'); return; }
+  const btn=document.getElementById('btn-create'); btn.disabled=true;
+  try {
+    const e = await api('/api/entities','POST',{
+      label, uri, code, entityType:curType, status:'active',
+      description: document.getElementById('m-desc').value.trim(),
+      parentId: chosenParentId || null,
+    });
+    if (curType === 'property') {
+      if (!libItems.find(i => i.id === e.id)) { libItems.unshift(e); renderLibrary(); }
+      toast(`Property "${label}" created — available in Library`, 'ok');
+    } else {
+      const pos = spawnAt || autoPos();
+      addNode(e, pos.x, pos.y);
+      selectNode(e.id);
+      toast(`Created: ${label}`, 'ok');
+    }
+    closeCreate();
+  } catch(e) { toast(e.message,'err'); }
+  finally { btn.disabled=false; }
+}
+
+function autoPos() {
+  const r = outer.getBoundingClientRect();
+  const c = s2c(r.left+r.width/2, r.top+r.height/2);
+  const i = nodes.size, cols=4, sp=260;
+  return { x: c.x - (cols/2)*sp + (i%cols)*sp, y: c.y - 100 + Math.floor(i/cols)*120 };
+}
+
+/* ─────────────────────────────────────────────────────────────
+   CONNECT (RELATION) MODAL
+───────────────────────────────────────────────────────────── */
+async function openConnect(srcId, tgtId) {
+  connectIds = { src:srcId, tgt:tgtId };
+  chosenPred = null;
+  const sn=nodes.get(srcId), tn=nodes.get(tgtId);
+  document.getElementById('cn-subj').value = sn ? `${sn.entity.label} (${sn.entity.code})` : srcId;
+  document.getElementById('cn-obj').value  = tn ? `${tn.entity.label} (${tn.entity.code})` : tgtId;
+  document.getElementById('cn-pred-search').value='';
+  document.getElementById('cn-pred-id').value='';
+  document.getElementById('cn-pred-chosen').style.display='none';
+  try {
+    allProps = await api('/api/entities/search?entityType=property&status=active');
+  } catch { allProps=[]; }
+  renderPredList(allProps);
+  open('ov-connect');
+}
+
+function closeConnect() { close_('ov-connect'); }
+
+function renderPredList(items) {
+  const box=document.getElementById('cn-pred-list');
+  if (!items.length) {
+    box.innerHTML='<div style="padding:8px 10px;font-size:11px;color:var(--text-muted)">No property entities yet.</div>';
+    return;
+  }
+  box.innerHTML = items.map(p=>`
+    <div class="pred-item" onclick="choosePred(${p.id},'${escQ(p.code||p.label)}')">
+      <span class="pred-code">${esc(p.code)}</span>
+      <span class="pred-lbl">${esc(p.label)}</span>
+    </div>`).join('');
+}
+
+function filterPreds() {
+  const q=document.getElementById('cn-pred-search').value.toLowerCase();
+  renderPredList(allProps.filter(p=>
+    (p.code||'').toLowerCase().includes(q)||(p.label||'').toLowerCase().includes(q)));
+}
+
+function choosePred(id, name) {
+  chosenPred = id;
+  document.getElementById('cn-pred-id').value=id;
+  document.getElementById('cn-pred-search').value=name;
+  document.getElementById('cn-pred-chosen').textContent=name;
+  document.getElementById('cn-pred-chosen').style.display='block';
+  document.getElementById('cn-pred-list').innerHTML='';
+}
+
+async function submitConnect() {
+  if (!chosenPred) { toast('Select a predicate','err'); return; }
+  const btn=document.getElementById('btn-connect'); btn.disabled=true;
+  try {
+    const rel = await api('/api/relations','POST',{
+      subjectId: connectIds.src,
+      predicateId: chosenPred,
+      objectId: connectIds.tgt,
+    });
+    addEdge(rel, rel.subjectId, rel.objectId);
+    closeConnect();
+    toast('Relation created','ok');
+  } catch(e) { toast(e.message,'err'); }
+  finally { btn.disabled=false; }
+}
+
+/* ─────────────────────────────────────────────────────────────
+   CONTEXT MENU — nodes
+───────────────────────────────────────────────────────────── */
+function showCtx(x,y) {
+  closeEdgeCtx();
+  const m=document.getElementById('ctx-menu');
+  m.style.left=x+'px'; m.style.top=y+'px';
+  m.classList.add('open');
+}
+function closeCtx() { document.getElementById('ctx-menu').classList.remove('open'); }
+
+function ctxSelect()    { closeCtx(); if(ctxTarget) selectNode(ctxTarget); }
+function ctxRemove()    { closeCtx(); removeFromDiagram(ctxTarget); }
+async function ctxDeprecate() { closeCtx(); selected=ctxTarget; await deprecateSelected(); }
+async function ctxDelete()    { closeCtx(); selected=ctxTarget; await deleteSelected(); }
+
+function removeFromDiagram(id) {
+  if (!id || !nodes.has(id)) return;
+  // Remove all edges connected to this node (canvas only — relations stay in DB)
+  edges.forEach((edge, edgeId) => {
+    if (edge.sourceId === id || edge.targetId === id) {
+      edgesGrp.querySelector(`[data-eid="${edgeId}"]`)?.remove();
+      edges.delete(edgeId);
+    }
+  });
+  nodeEl(id)?.remove();
+  nodes.delete(id);
+  if (selected === id) deselect();
+  redrawHierarchy();
+  refreshLibraryDots();
+  markDirty();
+  tick();
+}
+
+/* ─────────────────────────────────────────────────────────────
+   EDGE SELECTION & DELETE
+───────────────────────────────────────────────────────────── */
+function selectEdge(id) {
+  clearEdgeSelection();
+  deselect();
+  selectedEdgeId = id;
+  const g = edgesGrp.querySelector(`[data-eid="${id}"]`);
+  g?.querySelector('.edge-path')?.classList.add('selected');
+  showEdgePanel(id);
+}
+
+function showEdgePanel(id) {
+  const edge = edges.get(id); if (!edge) return;
+  const {sourceId, targetId, relation} = edge;
+
+  function resolveLabel(nodeId, fallback) {
+    const n = nodes.get(nodeId);
+    if (n) return n.entity.label || n.entity.code;
+    const l = libItems.find(i => i.id === nodeId);
+    if (l) return l.label || l.code;
+    return fallback;
+  }
+
+  const srcLbl  = resolveLabel(sourceId,  `#${sourceId}`);
+  const predLbl = resolveLabel(relation.predicateId, `#${relation.predicateId}`);
+  const objLbl  = relation.objectId
+      ? resolveLabel(relation.objectId, `#${relation.objectId}`)
+      : relation.objectLiteral || (relation.objectJson ? '[json]' : '—');
+
+  document.getElementById('pe-subject').textContent   = srcLbl;
+  document.getElementById('pe-predicate').textContent = predLbl;
+  document.getElementById('pe-object').textContent    = objLbl;
+  document.getElementById('pe-status').textContent    = relation.status  || '—';
+  document.getElementById('pe-conf').textContent      = relation.confidence != null ? relation.confidence : '—';
+  document.getElementById('pe-source').textContent    = relation.source  || '—';
+
+  document.getElementById('panel-empty').classList.add('hidden');
+  document.getElementById('panel-detail').classList.add('hidden');
+  document.getElementById('panel-edge').classList.remove('hidden');
+}
+
+function clearEdgeSelection() {
+  edgesGrp.querySelectorAll('.edge-path.selected').forEach(p => p.classList.remove('selected'));
+  selectedEdgeId = null;
+}
+
+function showEdgeCtx(x, y, id) {
+  ctxEdgeId = id;
+  const m = document.getElementById('ctx-edge-menu');
+  m.style.left = x + 'px'; m.style.top = y + 'px';
+  m.classList.add('open');
+}
+
+function closeEdgeCtx() {
+  document.getElementById('ctx-edge-menu').classList.remove('open');
+}
+
+async function deleteEdgeCtx() {
+  closeEdgeCtx();
+  await deleteEdge(ctxEdgeId);
+}
+
+async function deleteEdge(id) {
+  if (!id) return;
+  if (!confirm('Delete this relation?')) return;
+  try {
+    await api(`/api/relations/${id}`, 'DELETE');
+    edgesGrp.querySelector(`[data-eid="${id}"]`)?.remove();
+    edges.delete(id);
+    markDirty();
+    if (selectedEdgeId === id) {
+      selectedEdgeId = null;
+      document.getElementById('panel-edge').classList.add('hidden');
+      document.getElementById('panel-empty').classList.remove('hidden');
+    }
+    tick();
+    toast('Relation deleted', 'ok');
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+/* ─────────────────────────────────────────────────────────────
+   MODAL HELPERS
+───────────────────────────────────────────────────────────── */
+function open(id)  { document.getElementById(id).classList.add('open'); }
+function close_(id){ document.getElementById(id).classList.remove('open'); }
+
+document.addEventListener('keydown', ev=>{
+  if (ev.key==='Escape') {
+    closeCreate(); closeConnect(); closeCtx(); deselect();
+    close_('ov-diagrams'); close_('ov-saveas'); close_('ov-ext');
+  }
+  const tag = document.activeElement.tagName;
+  const typing = ['INPUT','TEXTAREA','SELECT'].includes(tag);
+  if (ev.key==='Delete' && !typing) {
+    if (selectedEdgeId) deleteEdge(selectedEdgeId);
+    else if (selected)  removeFromDiagram(selected);
+  }
+});
+
+/* ─────────────────────────────────────────────────────────────
+   TOAST
+───────────────────────────────────────────────────────── */
+function toast(msg, kind='info') {
+  const c=document.getElementById('toasts');
+  const t=document.createElement('div');
+  t.className=`toast ${kind}`; t.textContent=msg;
+  c.appendChild(t);
+  setTimeout(()=>t.remove(), 3400);
+}
+
+/* ─────────────────────────────────────────────────────────────
+   STATS
+───────────────────────────────────────────────────────── */
+function tick() {
+  const counts={};
+  nodes.forEach(n=>{ counts[n.entity.entityType]=(counts[n.entity.entityType]||0)+1; });
+  document.getElementById('top-meta').textContent=`${nodes.size} nodes · ${edges.size} edges`;
+  document.getElementById('sidebar-stats').innerHTML=
+    Object.entries(counts).map(([t,c])=>`${c} <span style="color:var(--text-dim)">${t}</span>`).join('<br>')||
+    '<span style="color:var(--text-muted)">Empty canvas</span>';
+  refreshLibraryDots();
+}
+
+/* ─────────────────────────────────────────────────────────────
+   DIAGRAM — save / open / delete
+───────────────────────────────────────────────────────────── */
+let currentDiagramId   = null;
+let currentDiagramName = 'Untitled';
+let diagramDirty       = false;
+
+function markDirty() {
+  diagramDirty = true;
+  const el = document.getElementById('diag-name');
+  el.textContent = currentDiagramName + ' *';
+  el.classList.add('unsaved');
+}
+
+function markClean(name) {
+  currentDiagramName = name;
+  diagramDirty = false;
+  const el = document.getElementById('diag-name');
+  el.textContent = name;
+  el.classList.remove('unsaved');
+}
+
+function canvasSnapshot() {
+  const nodesList = [];
+  nodes.forEach((n, id) => nodesList.push({ entityId: id, x: Math.round(n.x), y: Math.round(n.y) }));
+  return JSON.stringify({ nodes: nodesList, pan: { x: Math.round(pan.x), y: Math.round(pan.y) }, zoom });
+}
+
+async function saveDiagram() {
+  if (!currentDiagramId) {
+    document.getElementById('saveas-name').value = currentDiagramName === 'Untitled' ? '' : currentDiagramName;
+    document.getElementById('saveas-desc').value = '';
+    open('ov-saveas');
+    return;
+  }
+  const btn = document.getElementById('btn-save-diag'); btn.disabled = true;
+  try {
+    const d = await api(`/api/diagrams/${currentDiagramId}`, 'PUT', {
+      name: currentDiagramName,
+      description: '',
+      canvasJson: canvasSnapshot(),
+    });
+    markClean(d.name);
+    toast(`Saved: ${d.name}`, 'ok');
+  } catch(e) { toast(e.message, 'err'); }
+  finally { btn.disabled = false; }
+}
+
+async function confirmSaveAs() {
+  const name = document.getElementById('saveas-name').value.trim();
+  if (!name) { toast('Name is required', 'err'); return; }
+  const btn = document.getElementById('btn-saveas'); btn.disabled = true;
+  try {
+    const d = await api('/api/diagrams', 'POST', {
+      name,
+      description: document.getElementById('saveas-desc').value.trim(),
+      canvasJson: canvasSnapshot(),
+    });
+    currentDiagramId = d.id;
+    markClean(d.name);
+    close_('ov-saveas');
+    toast(`Saved: ${d.name}`, 'ok');
+  } catch(e) { toast(e.message, 'err'); }
+  finally { btn.disabled = false; }
+}
+
+async function openDiagramsModal() {
+  open('ov-diagrams');
+  const box = document.getElementById('diag-list');
+  box.innerHTML = '<div class="diag-empty">Loading…</div>';
+  try {
+    const list = await api('/api/diagrams');
+    if (!list.length) { box.innerHTML = '<div class="diag-empty">No saved diagrams yet.</div>'; return; }
+    box.innerHTML = list.map(d => {
+      const canvas = JSON.parse(d.canvasJson || '{}');
+      const nodeCount = (canvas.nodes || []).length;
+      const date = new Date(d.updatedAt).toLocaleString();
+      return `<div class="diag-item" onclick="loadDiagram(${d.id})" title="Open ${esc(d.name)}">
+        <div class="diag-item-info">
+          <div class="diag-item-name">${esc(d.name)}</div>
+          <div class="diag-item-meta">${nodeCount} nodes · updated ${date}${d.description ? ' · ' + esc(d.description) : ''}</div>
+        </div>
+        <div class="diag-item-actions" onclick="event.stopPropagation()">
+          <button class="btn btn-ghost btn-sm" onclick="loadDiagram(${d.id})">Open</button>
+          <button class="btn btn-danger btn-sm" onclick="confirmDeleteDiagram(${d.id}, '${esc(d.name)}')">×</button>
+        </div>
+      </div>`;
+    }).join('');
+  } catch(e) { box.innerHTML = `<div class="diag-empty">${esc(e.message)}</div>`; }
+}
+
+async function loadDiagram(id) {
+  close_('ov-diagrams');
+  try {
+    const d = await api(`/api/diagrams/${id}`);
+    const canvas = JSON.parse(d.canvasJson || '{}');
+    const nodesList = canvas.nodes || [];
+
+    // Clear current canvas
+    nodes.forEach((_, nodeId) => nodeEl(nodeId)?.remove());
+    nodes.clear();
+    edges.forEach((_, edgeId) => edgesGrp.querySelector(`[data-eid="${edgeId}"]`)?.remove());
+    edges.clear();
+    deselect();
+    document.getElementById('hierarchy-group').innerHTML = '';
+
+    // Restore pan / zoom
+    pan  = canvas.pan  || { x: 100, y: 80 };
+    zoom = canvas.zoom || 1;
+    applyXform();
+
+    if (!nodesList.length) {
+      currentDiagramId = d.id;
+      markClean(d.name);
+      tick();
+      toast(`Opened: ${d.name} (empty canvas)`, 'ok');
+      return;
+    }
+
+    // Batch-fetch entities
+    const ids = nodesList.map(n => n.entityId).join(',');
+    const entities = await api(`/api/entities/batch?ids=${ids}`);
+    const entityMap = new Map(entities.map(e => [e.id, e]));
+
+    nodesList.forEach(n => {
+      const entity = entityMap.get(n.entityId);
+      if (entity) addNode(entity, n.x, n.y, true);
+    });
+
+    // Load relations between canvas nodes
+    const nodeIds = [...nodes.keys()];
+    for (const nodeId of nodeIds) {
+      try {
+        const rels = await api(`/api/relations/by-subject/${nodeId}`);
+        rels.forEach(r => {
+          if (r.objectId && nodes.has(r.objectId) && !edges.has(r.id)) {
+            addEdge(r, nodeId, r.objectId, true);
+          }
+        });
+      } catch(_) {}
+    }
+
+    currentDiagramId = d.id;
+    markClean(d.name);
+    await loadLibrary();
+    tick();
+    toast(`Opened: ${d.name}`, 'ok');
+  } catch(e) { toast(e.message, 'err'); }
+}
+
+async function confirmDeleteDiagram(id, name) {
+  if (!confirm(`Delete diagram "${name}"?`)) return;
+  try {
+    await api(`/api/diagrams/${id}`, 'DELETE');
+    if (currentDiagramId === id) {
+      currentDiagramId = null;
+      markClean('Untitled');
+    }
+    toast('Diagram deleted', 'ok');
+    openDiagramsModal();
+  } catch(e) { toast(e.message, 'err'); }
+}
+
+function newDiagram() {
+  if (diagramDirty && nodes.size > 0) {
+    if (!confirm('Unsaved changes will be lost. Continue?')) return;
+  }
+  nodes.forEach((_, id) => nodeEl(id)?.remove());
+  nodes.clear();
+  edges.forEach((_, id) => edgesGrp.querySelector(`[data-eid="${id}"]`)?.remove());
+  edges.clear();
+  document.getElementById('hierarchy-group').innerHTML = '';
+  deselect();
+  pan = { x: 100, y: 80 }; zoom = 1; applyXform();
+  currentDiagramId = null;
+  markClean('Untitled');
+  diagramDirty = false;
+  tick();
+}
+
+/* ─────────────────────────────────────────────────────────────
+   API CLIENT
+───────────────────────────────────────────────────────── */
+async function api(path, method='GET', body) {
+  const opts = { method, headers:{'Content-Type':'application/json','Accept':'application/json'} };
+  if (body !== undefined) opts.body = JSON.stringify(body);
+  const r = await fetch(path, opts);
+  if (r.status===204) return null;
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.message || `HTTP ${r.status}`);
+  return d;
+}
+
+/* ─────────────────────────────────────────────────────────────
+   LIBRARY — buscar e adicionar entidades ao canvas
+───────────────────────────────────────────────────────────── */
+let libItems  = [];
+let libFilter = 'all';
+let libQuery  = '';
+let libTimer  = null;
+
+async function loadLibrary() {
+  const box = document.getElementById('lib-list');
+  box.innerHTML = '<div class="lib-loading">Loading\u2026</div>';
+  try {
+    const params = new URLSearchParams({ status: 'active' });
+    if (libQuery)                   params.set('q', libQuery);
+    if (libFilter === 'external')   params.set('external', 'true');
+    else if (libFilter !== 'all')   params.set('entityType', libFilter);
+    libItems = await api('/api/entities/search?' + params);
+    renderLibrary();
+  } catch {
+    box.innerHTML = '<div class="lib-empty">Failed to load</div>';
+  }
+}
+
+async function importTtl(input) {
+  const file = input.files[0]; if (!file) return;
+  const fd = new FormData();
+  fd.append('file', file);
+  input.value = '';
+  toast('Importing TTL…', 'ok');
+  try {
+    const r = await fetch('/api/import/ttl', { method: 'POST', body: fd });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.message || `HTTP ${r.status}`);
+    const kind = d.imported > 0 ? 'ok' : 'err';
+    const msg = `Imported ${d.imported} · skipped ${d.skipped}` +
+        (d.errors ? ` · ${d.errors} errors` : '') +
+        (d.messages?.length ? ` — ${d.messages[0]}` : '');
+    toast(msg, kind);
+    if (d.imported > 0) setLibFilter('external');
+  } catch(e) { toast(e.message, 'err'); }
+}
+
+function renderLibrary() {
+  const box = document.getElementById('lib-list');
+  if (!libItems.length) {
+    box.innerHTML = '<div class="lib-empty">No entities found</div>';
+    return;
+  }
+  box.innerHTML = libItems.map(e => {
+    const on = nodes.has(e.id);
+    return `<div class="lib-item${on?' on-canvas':''}" data-lib-id="${e.id}"
+                 onclick="addToCanvas(${e.id})" title="${esc(e.uri||'')}">
+      <span class="dot dot-${e.entityType}" style="flex-shrink:0"></span>
+      <div class="lib-item-info">
+        <span class="lib-item-label">${esc(e.label||e.code)}</span>
+        <span class="lib-item-code">${esc(e.code)}</span>
+      </div>
+      <div class="lib-on-dot"></div>
+    </div>`;
+  }).join('');
+}
+
+function refreshLibraryDots() {
+  document.querySelectorAll('.lib-item[data-lib-id]').forEach(el => {
+    const id = Number(el.dataset.libId);
+    el.classList.toggle('on-canvas', nodes.has(id));
+  });
+}
+
+function onLibSearch(val) {
+  libQuery = val.trim();
+  document.getElementById('lib-clear').classList.toggle('visible', libQuery.length > 0);
+  clearTimeout(libTimer);
+  libTimer = setTimeout(loadLibrary, 250);
+}
+
+function clearLibSearch() {
+  libQuery = '';
+  document.getElementById('lib-search').value = '';
+  document.getElementById('lib-clear').classList.remove('visible');
+  loadLibrary();
+}
+
+function setLibFilter(f) {
+  libFilter = f;
+  document.querySelectorAll('.lib-chip').forEach(c =>
+    c.classList.toggle('active', c.dataset.f === f));
+  loadLibrary();
+}
+
+async function addToCanvas(entityId) {
+  if (nodes.has(entityId)) {
+    selectNode(entityId);
+    panTo(entityId);
+    return;
+  }
+  try {
+    const entity = await api(`/api/entities/${entityId}`);
+    addNode(entity, autoPos().x, autoPos().y);
+    selectNode(entityId);
+    refreshLibraryDots();
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+function panTo(nodeId) {
+  const n = nodes.get(nodeId); if (!n) return;
+  const el = nodeEl(nodeId);
+  const w = el ? el.offsetWidth : 210, h = el ? el.offsetHeight : 72;
+  const r = outer.getBoundingClientRect();
+  pan.x = r.width  / 2 - (n.x + w / 2) * zoom;
+  pan.y = r.height / 2 - (n.y + h / 2) * zoom;
+  applyXform();
+}
+
+/* ─────────────────────────────────────────────────────────────
+   UTILS
+───────────────────────────────────────────────────────── */
+function esc(s)  { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function escQ(s) { return String(s).replace(/'/g,"\\'"); }
+function trim(id){ return document.getElementById(id).value.trim(); }
+
+/* ─────────────────────────────────────────────────────────────
+   INIT
+───────────────────────────────────────────────────────── */
+applyXform();
+tick();
+loadLibrary();
+</script>
+</body>
+</html>
