@@ -152,22 +152,21 @@ body { color: var(--text); font-family: var(--font); font-size: 13px; line-heigh
 
 .lib-item {
   display: flex; align-items: center; gap: 7px;
-  padding: 6px 8px; border-radius: var(--rs); cursor: pointer;
+  padding: 3px 6px; border-radius: var(--rs); cursor: pointer;
   background: var(--surface-2); border: 1px solid var(--border);
   transition: background .1s, border-color .1s;
   min-width: 0;
 }
 .lib-item:hover { background: var(--surface-3); border-color: var(--border-2); }
 .lib-item.on-canvas { border-color: rgba(88,101,242,.4); }
-.lib-item-info { flex: 1; min-width: 0; }
+.lib-item-info { display:flex; align-items:center; gap:5px; flex: 1; min-width: 0; line-height: 1.15; }
 .lib-item-label {
-  font-size: 12px; color: var(--text);
+  flex: 1; min-width: 0; font-size: 11px; color: var(--text);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block;
 }
 .lib-item-code {
-  font-size: 9px; color: var(--text-muted); font-family: var(--mono);
+  width: 58px; flex-shrink: 0; font-size: 8px; color: var(--text-muted); font-family: var(--mono);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block;
-  margin-top: 1px;
 }
 .lib-on-dot {
   width: 6px; height: 6px; border-radius: 50%;
@@ -540,6 +539,14 @@ body { color: var(--text); font-family: var(--font); font-size: 13px; line-heigh
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--border-2); border-radius: 2px; }
 .hidden { display: none !important; }
+.topbar-close {
+  display: none; width: 20px; height: 20px; padding: 0;
+  border: 1px solid var(--border-2); border-radius: 50%;
+  background: transparent; color: var(--text-muted); cursor: pointer;
+  font-size: 15px; line-height: 17px;
+}
+.topbar-close.visible { display: inline-flex; align-items: center; justify-content: center; }
+.topbar-close:hover { color: var(--text); border-color: var(--danger); }
 </style>
 </head>
 <body>
@@ -558,7 +565,10 @@ body { color: var(--text); font-family: var(--font); font-size: 13px; line-heigh
       <button class="topbar-btn" onclick="openDiagramsModal()" title="Open saved diagram">Open</button>
       <button class="topbar-btn primary" id="btn-save-diag" onclick="saveDiagram()" title="Save diagram">Save</button>
     </div>
-    <div class="topbar-meta" id="top-meta">0 nodes · 0 edges</div>
+    <div class="topbar-meta" id="top-meta">
+      0 nodes · 0 edges
+      <button class="topbar-close" id="btn-close-ttl" onclick="closeImportedTtl()" title="Close imported TTL">×</button>
+    </div>
   </header>
 
   <div class="layout">
@@ -1815,6 +1825,7 @@ function tick() {
 let currentDiagramId   = null;
 let currentDiagramName = 'Untitled';
 let diagramDirty       = false;
+let ttlOpen             = false;
 
 function markDirty() {
   diagramDirty = true;
@@ -1952,6 +1963,7 @@ async function loadDiagram(id) {
     }
 
     currentDiagramId = d.id;
+    setTtlOpen(false);
     markClean(d.name);
     await loadLibrary();
     tick();
@@ -1984,9 +1996,31 @@ function newDiagram() {
   deselect();
   pan = { x: 100, y: 80 }; zoom = 1; applyXform();
   currentDiagramId = null;
+  setTtlOpen(false);
   markClean('Untitled');
   diagramDirty = false;
   tick();
+}
+
+function setTtlOpen(open) {
+  ttlOpen = open;
+  document.getElementById('btn-close-ttl').classList.toggle('visible', open);
+}
+
+function closeImportedTtl() {
+  if (!ttlOpen) return;
+  if (diagramDirty && nodes.size > 0 && !confirm('Unsaved changes will be lost. Continue?')) return;
+  newDiagram();
+  libItems = [];
+  libQuery = '';
+  libFilter = 'all';
+  document.getElementById('lib-search').value = '';
+  document.getElementById('lib-clear').classList.remove('visible');
+  document.querySelectorAll('.lib-chip').forEach(c =>
+    c.classList.toggle('active', c.dataset.f === 'all'));
+  renderLibrary();
+  setTtlOpen(false);
+  toast('Imported TTL closed', 'ok');
 }
 
 /* ─────────────────────────────────────────────────────────────
@@ -2040,8 +2074,37 @@ async function importTtl(input) {
         (d.errors ? ` · ${d.errors} errors` : '') +
         (d.messages?.length ? ` — ${d.messages[0]}` : '');
     toast(msg, kind);
-    if (d.imported > 0) setLibFilter('external');
-  } catch(e) { toast(e.message, 'err'); }
+     if (d.errors === 0 && (d.imported > 0 || d.skipped > 0)) {
+       setTtlOpen(true);
+       libFilter = 'external';
+       document.querySelectorAll('.lib-chip').forEach(c =>
+         c.classList.toggle('active', c.dataset.f === 'external'));
+       await loadLibrary();
+       await loadImportedGraph();
+     }
+   } catch(e) { toast(e.message, 'err'); }
+}
+
+async function loadImportedGraph() {
+  const imported = [...libItems];
+  imported.forEach(entity => {
+    if (!nodes.has(entity.id)) addNode(entity, autoPos().x, autoPos().y, true);
+  });
+
+  for (const entity of imported) {
+    const rels = await api(`/api/relations/by-subject/${entity.id}`);
+    rels.forEach(relation => {
+      if (relation.objectId && nodes.has(relation.objectId)
+          && nodes.has(relation.subjectId) && !edges.has(relation.id)) {
+        addEdge(relation, relation.subjectId, relation.objectId, true);
+      }
+    });
+  }
+  redrawEdges();
+  redrawHierarchy();
+  refreshLibraryDots();
+  fitView();
+  tick();
 }
 
 function renderLibrary() {

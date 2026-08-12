@@ -177,6 +177,13 @@ public class OntologyEntityDao {
         );
     }
 
+    public void updateParent(Long id, Long parentId) {
+        jdbc.update(
+                "UPDATE is_ontology.ontology_entity SET parent_id = :parentId, updated_at = now() WHERE id = :id",
+                new MapSqlParameterSource().addValue("id", id).addValue("parentId", parentId)
+        );
+    }
+
     public void delete(Long id) {
         jdbc.update("DELETE FROM is_ontology.ontology_entity WHERE id = :id", Map.of("id", id));
     }

@@ -1,0 +1,12 @@
+@prefix ex: <https://infinitestack.scicrop.com/ontology/> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+
+ex:AnalyticalVariableShape
+    a sh:NodeShape ;
+    sh:targetClass ex:AnalyticalVariable ;
+    sh:property [
+        sh:path rdfs:label ;
+        sh:minCount 1 ;
+        sh:message "AnalyticalVariable must have an rdfs:label" ;
+    ] .

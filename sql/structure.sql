@@ -1,5 +1,5 @@
 
-create schema is_ontology;
+create schema if not exists is_ontology;
 
 create table is_ontology.ontology_entity (
                                  id bigserial primary key,
@@ -7,7 +7,7 @@ create table is_ontology.ontology_entity (
                                  code text not null unique,
                                  label text not null,
                                  entity_type text not null, -- class, property, individual, datatype, vocabulary
-                                 parent_id bigint null references ontology_entity(id),
+                                  parent_id bigint null references is_ontology.ontology_entity(id),
                                  status text not null default 'active', -- active, deprecated, draft
                                  description text null,
                                  json_doc jsonb not null default '{}'::jsonb,
@@ -18,9 +18,9 @@ create table is_ontology.ontology_entity (
 
 create table is_ontology.ontology_relation (
                                    id bigserial primary key,
-                                   subject_id bigint not null references ontology_entity(id),
-                                   predicate_id bigint not null references ontology_entity(id),
-                                   object_id bigint null references ontology_entity(id),
+                                    subject_id bigint not null references is_ontology.ontology_entity(id),
+                                    predicate_id bigint not null references is_ontology.ontology_entity(id),
+                                    object_id bigint null references is_ontology.ontology_entity(id),
                                    object_literal text null,
                                    object_json jsonb null,
                                    language_code text null,

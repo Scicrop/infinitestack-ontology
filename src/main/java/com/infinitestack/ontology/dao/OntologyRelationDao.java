@@ -62,6 +62,25 @@ public class OntologyRelationDao {
         return findById((Long) keyHolder.getKey()).orElseThrow();
     }
 
+    public boolean insertForImport(OntologyRelationRequest req) {
+        String sql = """
+                INSERT INTO is_ontology.ontology_relation
+                    (subject_id, predicate_id, object_id, object_literal, object_json,
+                     language_code, source, status, created_at, updated_at)
+                SELECT :subjectId, :predicateId, :objectId, :objectLiteral, :objectJson::jsonb,
+                       :languageCode, :source, 'active', now(), now()
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM is_ontology.ontology_relation
+                    WHERE subject_id = :subjectId
+                      AND predicate_id = :predicateId
+                      AND object_id IS NOT DISTINCT FROM :objectId
+                      AND object_literal IS NOT DISTINCT FROM :objectLiteral
+                      AND object_json IS NOT DISTINCT FROM :objectJson::jsonb
+                )
+                """;
+        return jdbc.update(sql, toParams(req)) > 0;
+    }
+
     public Optional<OntologyRelationDto> findById(Long id) {
         return jdbc.query(SELECT_COLS + "WHERE id = :id", Map.of("id", id), mapper).stream().findFirst();
     }

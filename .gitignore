@@ -28,3 +28,7 @@ replay_pid*
 
 # Build output
 target/
+data/
+
+# Local environment configuration
+**/application-local.properties

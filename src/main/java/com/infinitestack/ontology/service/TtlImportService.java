@@ -1,7 +1,9 @@
 package com.infinitestack.ontology.service;
 
 import com.infinitestack.ontology.dao.OntologyEntityDao;
+import com.infinitestack.ontology.dao.OntologyRelationDao;
 import com.infinitestack.ontology.dto.OntologyEntityRequest;
+import com.infinitestack.ontology.dto.OntologyRelationRequest;
 import com.infinitestack.ontology.dto.TtlImportResult;
 import org.apache.jena.rdf.model.*;
 import org.apache.jena.vocabulary.OWL;
@@ -18,9 +20,14 @@ import java.util.*;
 public class TtlImportService {
 
     private final OntologyEntityDao entityDao;
+    private final SemanticDatasetService semanticDataset;
+    private final OntologyRelationDao relationDao;
 
-    public TtlImportService(OntologyEntityDao entityDao) {
+    public TtlImportService(OntologyEntityDao entityDao, SemanticDatasetService semanticDataset,
+                            OntologyRelationDao relationDao) {
         this.entityDao = entityDao;
+        this.semanticDataset = semanticDataset;
+        this.relationDao = relationDao;
     }
 
     /**
@@ -41,6 +48,8 @@ public class TtlImportService {
             return new TtlImportResult(0, 0, 1,
                     List.of("Failed to parse TTL: " + e.getMessage()));
         }
+
+        long triples = semanticDataset.importModel(model);
 
         String safeFilename = filename != null ? filename.replace("\"", "\\\"") : "unknown.ttl";
         String jsonDoc = "{\"source\":\"ttl_import\",\"origin\":\"" + safeFilename + "\"}";
@@ -111,7 +120,54 @@ public class TtlImportService {
             }
         }
 
+        int relations = importRelations(model, existingUris, messages);
+        messages.add("Semantic dataset triples imported: " + triples);
+        messages.add("Relational projection relations: " + relations);
         return new TtlImportResult(imported, skipped, errors, messages);
+    }
+
+    private int importRelations(Model model, Set<String> knownUris, List<String> messages) {
+        int imported = 0;
+        StmtIterator statements = model.listStatements();
+        while (statements.hasNext()) {
+            Statement statement = statements.nextStatement();
+            if (!statement.getSubject().isURIResource()
+                    || !statement.getPredicate().isURIResource()) continue;
+
+            Long subjectId = entityDao.findByUri(statement.getSubject().getURI()).map(e -> e.id()).orElse(null);
+            Long predicateId = entityDao.findByUri(statement.getPredicate().getURI()).map(e -> e.id()).orElse(null);
+            if (subjectId == null || predicateId == null) continue;
+
+            Long objectId = null;
+            String objectLiteral = null;
+            String language = null;
+            String objectJson = null;
+            if (statement.getObject().isURIResource()) {
+                objectId = entityDao.findByUri(statement.getObject().asResource().getURI())
+                        .map(e -> e.id()).orElse(null);
+                if (objectId == null) continue;
+            } else if (statement.getObject().isLiteral()) {
+                Literal literal = statement.getObject().asLiteral();
+                objectLiteral = literal.getLexicalForm();
+                language = literal.getLanguage();
+            } else {
+                objectJson = "{\"blankNode\":true}";
+            }
+
+            OntologyRelationRequest request = new OntologyRelationRequest(
+                    subjectId, predicateId, objectId, objectLiteral, objectJson,
+                    language, null, null, "ttl_import", null);
+            try {
+                if (relationDao.insertForImport(request)) imported++;
+            } catch (Exception e) {
+                log(messages, "relation", e);
+            }
+
+            if (RDFS.subClassOf.getURI().equals(statement.getPredicate().getURI()) && objectId != null) {
+                entityDao.updateParent(subjectId, objectId);
+            }
+        }
+        return imported;
     }
 
     // ── helpers ─────────────────────────────────────────────────────────
